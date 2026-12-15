@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Time Off - Morabito Crew</title>
+  <meta name="theme-color" content="#111111">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=3">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=3">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=6">
+  <link rel="stylesheet" href="/time-off/time-off.css?v=4">
+</head>
+<body class="fb to">
+  <header class="top">
+    <a href="/" aria-label="Morabito Crew home"><img class="wordmark" src="/img/wordmark.png?v=3" alt="Morabito Lawn &amp; Tree Care"></a>
+    <div class="crew-label">CREW</div>
+  </header>
+
+  <main>
+    <p class="msg" id="state" role="status" aria-live="polite"></p>
+
+    <div id="app" hidden>
+      <!-- Tabs only show for approvers and the office -->
+      <nav class="tabs" id="tabs" hidden>
+        <button type="button" class="chip on" data-tab="mine">My time off</button>
+        <button type="button" class="chip" data-tab="approve">Approvals <span class="pill" id="approveCount" hidden></span></button>
+        <button type="button" class="chip" data-tab="cal" id="calTab" hidden>Calendar</button>
+        <button type="button" class="chip" data-tab="bal" id="balTab" hidden>Balances</button>
+        <button type="button" class="chip" data-tab="office" id="officeTab" hidden>Payroll <span class="pill" id="adpCount" hidden></span></button>
+      </nav>
+
+      <!-- ===== My time off ===== -->
+      <section id="tab-mine">
+        <div class="balances">
+          <div class="bal">
+            <span class="bal-l">Vacation</span>
+            <span class="bal-n" id="vacN">--</span>
+            <span class="bal-s">hours left</span>
+            <span class="bal-p" id="vacP"></span>
+          </div>
+          <div class="bal">
+            <span class="bal-l">Sick / personal</span>
+            <span class="bal-n" id="sickN">--</span>
+            <span class="bal-s">hours left</span>
+            <span class="bal-p" id="sickP"></span>
+          </div>
+        </div>
+        <p class="asof" id="asOf"></p>
+
+        <section class="card" id="formCard">
+          <h1>Request time off</h1>
+          <p class="muted" id="goesTo"></p>
+          <form id="reqForm" novalidate>
+            <fieldset class="kinds">
+              <legend>Type of time off</legend>
+              <label><input type="radio" name="kind" value="vacation" checked><span>Vacation</span></label>
+              <label><input type="radio" name="kind" value="sick"><span>Sick / personal</span></label>
+              <label><input type="radio" name="kind" value="unpaid"><span>Unpaid</span></label>
+            </fieldset>
+            <div class="row2">
+              <div><label class="lbl" for="start">First day off</label><input class="inp" type="date" id="start" required></div>
+              <div><label class="lbl" for="end">Last day off</label><input class="inp" type="date" id="end" required></div>
+            </div>
+            <label class="lbl" for="hours">Total hours</label>
+            <input class="inp" type="number" id="hours" min="0.5" max="400" step="0.5" inputmode="decimal" required>
+            <p class="hint" id="hoursHint">A full day is 8 hours. Change it for half days.</p>
+            <label class="lbl" for="note">Note <span class="opt">(optional)</span></label>
+            <textarea id="note" rows="3" maxlength="1000" placeholder="Anything your manager should know"></textarea>
+            <button class="primary" type="submit" id="sendBtn">Send request</button>
+            <p class="msg" id="formMsg" role="status" aria-live="polite"></p>
+          </form>
+        </section>
+
+        <h2 class="sub">My requests</h2>
+        <ul class="fb-list" id="mineList"></ul>
+      </section>
+
+      <!-- ===== Approvals (Abby, Allison, Nick) ===== -->
+      <section id="tab-approve" hidden>
+        <h2 class="sub">Waiting on you</h2>
+        <ul class="fb-list" id="approveList"></ul>
+        <h2 class="sub">Decided</h2>
+        <ul class="fb-list" id="decidedList"></ul>
+      </section>
+
+      <!-- ===== Calendar: management only (Nick, Abby, Allison, Brittani) ===== -->
+      <section id="tab-cal" hidden>
+        <div class="cal-filters">
+          <label><span class="lbl">Employee</span><select class="inp" id="fEmp"><option value="">Everyone</option></select></label>
+          <label><span class="lbl">Crew</span><select class="inp" id="fCrew"><option value="">All crews</option><option value="lawn">Lawn</option><option value="tree">Tree</option><option value="office">Office</option></select></label>
+          <label><span class="lbl">Status</span><select class="inp" id="fStatus"><option value="">Pending + approved</option><option value="pending">Pending</option><option value="approved">Approved</option></select></label>
+        </div>
+        <div class="cal-head">
+          <button type="button" class="cal-nav" id="calPrev" aria-label="Previous month">&lsaquo;</button>
+          <h2 id="calTitle"></h2>
+          <button type="button" class="cal-nav" id="calNext" aria-label="Next month">&rsaquo;</button>
+        </div>
+        <div class="cal-legend"><span class="dot s-approved"></span>Approved <span class="dot s-pending"></span>Pending <button type="button" class="linkbtn" id="calToday">Today</button></div>
+        <div class="cal-grid" id="calGrid" role="grid"></div>
+        <h2 class="sub" id="calListTitle">This month</h2>
+        <ul class="fb-list" id="calList"></ul>
+      </section>
+
+      <!-- ===== Balances: Allison sees lawn, Abby sees tree, Nick and Brittani see everyone (the database checks this) ===== -->
+      <section id="tab-bal" hidden>
+        <p class="muted" id="balIntro">Hours left for each person on your crew. Tap a name for details.</p>
+        <div class="bal-tools" id="balTools" hidden>
+          <label><span class="lbl">Crew</span><select class="inp" id="bCrew"><option value="">All crews</option><option value="lawn">Lawn</option><option value="tree">Tree</option><option value="office">Office</option></select></label>
+          <label><span class="lbl">Find</span><input class="inp" type="search" id="bFind" placeholder="Name"></label>
+        </div>
+        <div id="balList"></div>
+        <p class="asof" id="balAsOf"></p>
+      </section>
+
+      <!-- ===== Payroll: Brittani only (she enters time off in ADP) ===== -->
+      <section id="tab-office" hidden>
+        <p class="muted" id="adpDue">Approved time off to enter in ADP. Tick each one once it's recorded.</p>
+        <h2 class="sub">To record in ADP</h2>
+        <ul class="fb-list" id="officeList"></ul>
+        <h2 class="sub">Waiting for approval</h2>
+        <ul class="fb-list" id="officePending"></ul>
+        <h2 class="sub">Recorded in ADP</h2>
+        <ul class="fb-list" id="officeDone"></ul>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <a href="/">Morabito Crew</a>
+    <span>Time off</span>
+  </footer>
+
+  <script src="/vendor/supabase-2.119.2.js"></script>
+  <script src="/config.js"></script>
+  <script src="/time-off/time-off.js?v=6"></script>
+</body>
+</html>

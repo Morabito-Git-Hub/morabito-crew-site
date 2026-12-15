@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Crew Feedback Inbox - Morabito Crew</title>
+  <meta name="theme-color" content="#111111">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=3">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=6">
+</head>
+<body class="fb">
+  <header class="top">
+    <a href="/" aria-label="Morabito Crew home"><img class="wordmark" src="/img/wordmark.png?v=3" alt="Morabito Lawn &amp; Tree Care"></a>
+    <div class="crew-label">CREW</div>
+  </header>
+  <main>
+    <div class="inbox-head">
+      <h1>Crew feedback</h1>
+      <div class="filters" role="tablist">
+        <button type="button" class="chip on" data-f="open">Open</button>
+        <button type="button" class="chip" data-f="done">Done</button>
+        <button type="button" class="chip" data-f="all">All</button>
+      </div>
+    </div>
+    <p class="muted" id="state">Loading...</p>
+    <ul class="fb-list" id="list"></ul>
+  </main>
+  <footer class="foot"><a href="/">Back to Morabito Crew</a><span>Office only</span></footer>
+  <script src="/vendor/supabase-2.119.2.js"></script>
+  <script src="/config.js"></script>
+  <script src="/feedback/inbox/inbox.js?v=1"></script>
+</body>
+</html>

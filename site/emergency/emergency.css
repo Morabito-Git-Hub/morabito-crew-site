@@ -1,0 +1,22 @@
+/* Emergency contacts page. Builds on /styles.css. */
+.ec main { max-width: 600px; }
+.ec-h1 { font-size: 24px; font-weight: 800; margin: 4px 4px 12px; }
+.ec-911 { display: block; text-align: center; background: #d92d20; color: #fff; font-weight: 800; font-size: 16px; text-decoration: none; border-radius: 14px; padding: 14px; margin-bottom: 16px; }
+.ec-911:active { transform: scale(.98); }
+.ec-searchlbl { display: block; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 4px 6px; }
+.ec-search { width: 100%; font: inherit; font-size: 16px; padding: 12px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; margin-bottom: 12px; }
+.ec-search:focus { outline: 3px solid rgba(240,76,35,.35); border-color: var(--orange); }
+.ec-saved { font-size: 12.5px; color: var(--orange-dark); font-weight: 700; margin: -4px 4px 10px; }
+.ec-card { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--orange); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+.ec-card:nth-child(2n) { border-left-color: var(--green); }
+.ec-name { font-weight: 800; font-size: 17px; }
+.ec-dob { font-size: 13px; color: var(--muted); font-weight: 600; margin: 2px 0 8px; }
+.ec-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ec-who { font-weight: 700; font-size: 15px; }
+.ec-rel { color: var(--muted); font-weight: 600; }
+.ec-call { display: inline-flex; align-items: center; gap: 6px; background: var(--ink); color: #fff; text-decoration: none; font-weight: 800; font-size: 15px; border-radius: 999px; padding: 9px 14px; white-space: nowrap; }
+.ec-call svg { width: 16px; height: 16px; }
+.ec-none { font-size: 14px; color: var(--muted); font-weight: 600; }
+.ec-empty { text-align: center; color: var(--muted); padding: 18px; }
+.ec-foot { font-size: 13px; color: var(--muted); text-align: center; margin: 16px 4px; }
+.ec-foot a { color: var(--ink); font-weight: 700; }

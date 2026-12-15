@@ -1,0 +1,4 @@
+# Netlify serves only the site/ folder. No build step.
+[build]
+  publish = "site"
+  command = ""

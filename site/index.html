@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Morabito Crew</title>
+  <meta name="theme-color" content="#111111">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Morabito Crew">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=3">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=3">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=6">
+</head>
+<body>
+  <header class="top">
+    <img class="wordmark" src="/img/wordmark.png?v=3" alt="Morabito Lawn &amp; Tree Care">
+    <div class="crew-label">CREW</div>
+  </header>
+
+  <main>
+    <!-- Sign in -->
+    <section class="signin" id="signin" hidden>
+      <h1>Crew sign in</h1>
+      <p class="muted" id="signinIntro">Enter the email the office has for you. We'll email you a sign-in code.</p>
+      <form id="emailForm" novalidate>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" required placeholder="you@example.com">
+        <button class="primary" type="submit" id="sendBtn">Send my code</button>
+      </form>
+      <form id="codeForm" novalidate hidden>
+        <label for="code">Code from your email</label>
+        <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="10" required placeholder="12345678">
+        <button class="primary" type="submit" id="verifyBtn">Sign in</button>
+        <button class="linkbtn" type="button" id="backBtn">Use a different email</button>
+      </form>
+      <p class="msg" id="signinMsg" role="status" aria-live="polite"></p>
+    </section>
+
+    <p class="greeting" id="greeting" hidden>Good morning</p>
+    <section class="grid" id="grid" aria-label="Crew tools"></section>
+    <button class="install" id="installBtn" hidden>Add Morabito Crew to your home screen</button>
+    <p class="offline" id="offline" hidden>You're offline. Links will open once you're back on signal.</p>
+  </main>
+
+  <footer class="foot">
+    <a href="tel:+15185677150">Office (518) 567-7150</a>
+    <button class="linkbtn" type="button" id="signOutBtn" hidden>Sign out</button>
+  </footer>
+
+  <!-- Group sheet -->
+  <div class="sheet-backdrop" id="backdrop" hidden></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="sheetTitle"></h2>
+      <button class="sheet-close" id="sheetClose" aria-label="Close">&times;</button>
+    </div>
+    <p class="sheet-note" id="sheetNote" hidden></p>
+    <ul class="sheet-list" id="sheetList"></ul>
+  </section>
+
+  <!-- Install help -->
+  <section class="sheet" id="installHelp" role="dialog" aria-modal="true" aria-labelledby="installTitle" hidden>
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="installTitle">Add to your home screen</h2>
+      <button class="sheet-close" data-close="installHelp" aria-label="Close">&times;</button>
+    </div>
+    <ol class="steps" id="installSteps"></ol>
+  </section>
+
+  <script src="/vendor/supabase-2.119.2.js"></script>
+  <script src="/config.js"></script>
+  <script src="/app.js?v=9"></script>
+</body>
+</html>

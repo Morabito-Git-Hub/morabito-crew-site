@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Timecards - Morabito Crew</title>
+  <meta name="theme-color" content="#111111">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=3">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=3">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=6">
+  <link rel="stylesheet" href="/time-off/time-off.css?v=2">
+  <link rel="stylesheet" href="/timecards/timecards.css?v=4">
+</head>
+<body class="fb to tc">
+  <header class="top">
+    <a href="/" aria-label="Morabito Crew home"><img class="wordmark" src="/img/wordmark.png?v=3" alt="Morabito Lawn &amp; Tree Care"></a>
+    <div class="crew-label">CREW</div>
+  </header>
+
+  <main>
+    <p class="msg" id="state" role="status" aria-live="polite">Loading...</p>
+
+    <div id="app" hidden>
+      <div class="tc-head">
+        <div class="cal-head">
+          <button type="button" class="cal-nav" id="prevWk" aria-label="Previous week">&lsaquo;</button>
+          <div class="tc-title">
+            <h1 id="wkTitle"></h1>
+            <div class="tc-meta">
+              <span class="kind" id="wkStatus"></span>
+              <span class="tc-flags" id="wkFlags"></span>
+            </div>
+          </div>
+          <button type="button" class="cal-nav" id="nextWk" aria-label="Next week">&rsaquo;</button>
+        </div>
+        <div class="tc-actions">
+          <button type="button" class="chip" id="dlBtn">Download ADP file</button>
+          <button type="button" class="chip tc-approve" id="approveBtn">Approve week</button>
+          <button type="button" class="chip" id="reopenBtn" hidden>Reopen week</button>
+        </div>
+        <p class="tc-hint" id="approveHint" hidden></p>
+        <p class="msg" id="actMsg" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="tc-bar">
+        <label class="tc-toggle"><input type="checkbox" id="onlyFlagged"> Show only flagged days</label>
+        <div class="tc-bar-r">
+          <button type="button" class="linkbtn" id="collapseAll">Collapse all</button>
+          <button type="button" class="linkbtn" id="expandAll">Expand all</button>
+        </div>
+      </div>
+      <div class="tc-legend">
+        <span><i class="lg lg-flag"></i>To review</span>
+        <span><i class="lg lg-rev"></i>Reviewed</span>
+        <span><b class="mk">&#9998;</b>Edited</span>
+        <span><b class="mk">L</b>Lunch taken off</span>
+        <span><b class="tc-ok">&#10003;</b>All flags reviewed</span>
+      </div>
+
+      <!-- One card per employee -->
+      <div class="tc-cards" id="cards"></div>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <a href="/">Back to Morabito Crew</a>
+    <span>Office only</span>
+  </footer>
+
+  <!-- Edit panel -->
+  <div class="sheet-backdrop" id="backdrop" hidden></div>
+  <section class="sheet tc-sheet" id="editSheet" role="dialog" aria-modal="true" aria-labelledby="edTitle" hidden>
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="edTitle"></h2>
+      <button class="sheet-close" id="edClose" aria-label="Close">&times;</button>
+    </div>
+    <p class="sheet-note" id="edLocked" hidden>This week is approved. Reopen it to make changes.</p>
+
+    <div class="tc-compare" id="edCompare"></div>
+    <div class="tc-facts" id="edFacts"></div>
+    <div class="tc-pto" id="edPto"></div>
+
+    <form id="edForm" novalidate>
+      <div class="row2">
+        <div><label class="lbl" for="in1">In 1</label><input class="inp" type="time" id="in1"><button type="button" class="linkbtn tc-reset" data-reset="in1">Reset to NGTeco</button></div>
+        <div><label class="lbl" for="out1">Out 1</label><input class="inp" type="time" id="out1"><button type="button" class="linkbtn tc-reset" data-reset="out1">Reset to NGTeco</button></div>
+        <div><label class="lbl" for="in2">In 2</label><input class="inp" type="time" id="in2"><button type="button" class="linkbtn tc-reset" data-reset="in2">Reset to NGTeco</button></div>
+        <div><label class="lbl" for="out2">Out 2</label><input class="inp" type="time" id="out2"><button type="button" class="linkbtn tc-reset" data-reset="out2">Reset to NGTeco</button></div>
+      </div>
+
+      <fieldset class="kinds">
+        <legend>Lunch</legend>
+        <label><input type="radio" name="lunch" value="auto"><span>Auto</span></label>
+        <label><input type="radio" name="lunch" value="yes"><span>Deduct 30 min</span></label>
+        <label><input type="radio" name="lunch" value="no"><span>No lunch deduction</span></label>
+      </fieldset>
+
+      <label class="paycheck"><input type="checkbox" id="clear"> Ignore all punches this day</label>
+      <label class="paycheck"><input type="checkbox" id="reviewed"> Reviewed</label>
+
+      <label class="lbl tc-notelbl" for="edNote">Note <span class="opt" id="noteOpt">(needed when you change a punch or lunch)</span></label>
+      <textarea class="inp" id="edNote" rows="2" maxlength="500"></textarea>
+
+      <button class="primary" type="submit" id="saveBtn">Save</button>
+      <p class="msg" id="edMsg" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <script src="/vendor/supabase-2.119.2.js"></script>
+  <script src="/config.js"></script>
+  <script src="/timecards/timecards.js?v=6"></script>
+</body>
+</html>
