@@ -89,6 +89,9 @@ body.defs{background:#E3EED3}body.defs .card{border-color:#B9CC98}body.defs .top
 .hdBox{position:absolute;left:50%;transform:translateX(-50%);background:#fff;border-radius:12px;padding:20px;max-width:440px;width:calc(100% - 32px);box-sizing:border-box;box-shadow:0 8px 30px rgba(0,0,0,.3)}
 .hdBtns{display:flex;gap:8px;margin-top:18px}.hdBtns button{margin:0}
 .top .home{color:#fff;text-decoration:none;font-size:13px;font-weight:600;opacity:.8;display:inline-block;margin-bottom:6px}
+.scnRow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.scnRow select{flex:1;min-width:180px;font-size:15px;padding:9px;border:1px solid #bbb;border-radius:6px;background:#fff}
+.scnRow button{width:auto;margin:0;padding:10px 16px;font-size:15px}.scnNow{font-size:13px;color:#555;margin-top:10px}.scnNow b{color:#111}
+.scnLinks{margin-top:12px;font-size:14px}.scnLinks a{color:#565F29;text-decoration:underline;cursor:pointer;margin-right:16px}
 #gate{max-width:520px;margin:40px auto;padding:0 16px}#gate a{color:#F04C23;font-weight:bold}
 </style></head><body>
 <div class="top"><a class="home" href="/">&#8249; Crew app</a><div>MORABITO <span>SNOW DISPATCH</span></div><div class="btns"><button id="defBtn" onclick="toggleDefaults()">Route Defaults</button><button id="refBtn" onclick="refreshView()">Refresh</button><a id="mapBtn" class="mapBtn" href="#" onclick="toggleMaps();return false;">Property Maps</a></div></div>
@@ -114,6 +117,13 @@ body.defs{background:#E3EED3}body.defs .card{border-color:#B9CC98}body.defs .top
   </div>
   <div id="ordView" style="display:none"></div>
   <div id="app" style="display:none">
+    <div class="card" id="scnCard"><h2>Scenario</h2>
+      <label class="small">Load a saved setup: stop order, trucks, services and crew. Then check it and dispatch.</label>
+      <div class="scnRow"><select id="scnSel"></select><button onclick="loadScenario()">Load</button></div>
+      <div class="scnNow" id="scnNow"></div>
+      <div class="scnLinks"><a onclick="saveScenario()">Save this setup as a scenario</a><a onclick="deleteScenario()">Delete selected</a></div>
+      <div id="msgScn" class="msg" style="margin:12px 0 0"></div>
+    </div>
     <div class="card"><label class="small">Dispatcher name</label><select id="dispatcher"></select></div>
     <div class="card"><h2>1. Pick routes</h2>
       <div class="links"><a onclick="selAll(true)">Select all</a><a onclick="selAll(false)">Deselect all</a></div>
@@ -145,7 +155,7 @@ body.defs{background:#E3EED3}body.defs .card{border-color:#B9CC98}body.defs .top
 /* Crew app: no key in the page. Requests go to the snow-dispatch edge function with your sign-in. */
 var CFG=window.CREW_CONFIG||{};
 var SB=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-var FN_URL=CFG.SUPABASE_URL+'/functions/v1/snow-dispatch';
+var FN_URL=CFG.SUPABASE_URL+'/functions/v1/snow-dispatch',ME='';
 function sdRaw(body){return SB.auth.getSession().then(function(r){var t=r&&r.data&&r.data.session&&r.data.session.access_token;
   if(!t){gate('signin');throw new Error('Not signed in');}
   return fetch(FN_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t,'apikey':CFG.SUPABASE_KEY},body:body});});}
@@ -205,7 +215,7 @@ function load(keep){if(!keep)hide();document.getElementById('loading').style.dis
     var w='';try{w=localStorage.getItem('dispatcher')||'';}catch(e){}
     var ds=who();ds.innerHTML='<option value="">Choose your name</option>'+d.users.map(function(u){return '<option value="'+u.id+'"'+(u.id===w?' selected':'')+'>'+esc(u.name)+'</option>';}).join('');
     ds.onchange=function(){try{localStorage.setItem('dispatcher',ds.value);}catch(e){}};
-    stormInfo();render();
+    stormInfo();render();scnLoadList().catch(function(e){scnMsg('Scenarios could not load: '+esc(e.message),'err');});
     document.getElementById('loading').style.display='none';if(VIEW==='dispatch')document.getElementById('app').style.display='block';
   }).catch(function(e){document.getElementById('loading').style.display='none';show('Could not load: '+esc(e.message),'err');});}
 
@@ -325,6 +335,78 @@ function cancelSched(row){hide();var w=who();
     if(r.failed.length)t+='<br>Could not remove (still scheduled, try Cancel again):<br>'+r.failed.map(esc).join('<br>');
     show(t,r.failed.length?'warn':'ok','msgSched');refreshStorm();
   }).catch(function(e){CX=null;stormInfo();show('Cancel failed: '+esc(e.message),'err','msgSched');});}
+/* ---------- scenarios (saved in Supabase: snow_scenarios) ---------- */
+var SCN=[];
+function scnMsg(t,c){show(t,c||'ok','msgScn');}
+function curOrder(){return api('routeOrder',{op:'trucks'}).catch(function(){return {trucks:[]};}).then(function(t){
+  var names=[];(t.trucks||[]).forEach(function(n){if(names.indexOf(n)<0)names.push(n);});D.routes.forEach(function(r){if(names.indexOf(r.name)<0)names.push(r.name);});
+  var lists={};names.forEach(function(n){lists[n]=[];});
+  D.routes.forEach(function(r){lists[r.name]=r.stops.map(function(st){return {key:okey(st.client,st.address),client:st.client,address:st.address,held:!!st.held};});});
+  return {trucks:names,lists:lists};});}
+function orderSig(o){return o.trucks.map(function(n){return n+':'+(o.lists[n]||[]).map(function(x){return x.key+(x.held?'*':'');}).join(',');}).filter(function(x){return !/:$/.test(x);}).sort().join('|');}
+function curOrderLocal(){var lists={};D.routes.forEach(function(r){lists[r.name]=r.stops.map(function(st){return {key:okey(st.client,st.address),held:!!st.held};});});return {trucks:Object.keys(lists),lists:lists};}
+function scnLoadList(sel){return SB.from('snow_scenarios').select('id,name,data,updated_by,updated_at').order('name').then(function(q){
+  if(q.error)throw new Error(q.error.message);SCN=q.data||[];
+  if(!SCN.length&&D)return curOrder().then(function(o){return SB.from('snow_scenarios').insert({name:'Regular',data:{order:o,dispatch:null},created_by:ME,updated_by:ME}).then(function(){return scnLoadList(sel);});});
+  renderScn(sel);});}
+function renderScn(sel){var el=document.getElementById('scnSel');if(!el)return;var keep=sel||el.value;
+  el.innerHTML='<option value="">Choose a scenario</option>'+SCN.map(function(x){return '<option value="'+x.id+'"'+(x.id===keep?' selected':'')+'>'+esc(x.name)+'</option>';}).join('');
+  var now='';if(D){var sig=orderSig(curOrderLocal());SCN.forEach(function(x){if(x.data&&x.data.order&&orderSig(x.data.order)===sig&&!now)now=x.name;});}
+  document.getElementById('scnNow').innerHTML=now?'Stop order right now: <b>'+esc(now)+'</b>':'Stop order right now doesn\'t match a saved scenario.';}
+function dispatchState(){if(!SEL.length)return null;var per={};
+  SEL.forEach(function(i){var R=RS[i],st={};R.stops.forEach(function(x){var sv={};x.services.forEach(function(v){sv[v.jobId]=!!v.on;});st[okey(x.client,x.address)]={on:!!x.on,svc:sv,drivers:x.drivers?x.drivers.slice():null};});
+    per[R.name]={custom:!!R.custom,set:R.custom?copySet(R.set):null,drivers:R.drivers.slice(),stops:st};});
+  return {routes:SEL.map(function(i){return RS[i].name;}),g:copySet(G),per:per};}
+function applyDispatch(d){SEL=[];RS={};OPEN='';if(!d){render();return [];}
+  var missing=[];if(d.g){['Commercial','Residential'].forEach(function(t){if(t in d.g.types)G.types[t]=!!d.g.types[t];});Object.keys(G.groups).forEach(function(k){if(k in d.g.groups)G.groups[k]=!!d.g.groups[k];});}
+  d.routes.forEach(function(name){var i=-1;D.routes.forEach(function(r,j){if(r.name===name)i=j;});if(i<0){missing.push(name);return;}
+    var R=makeRoute(i),p=d.per[name]||{};RS[i]=R;SEL.push(i);
+    if(p.custom&&p.set){R.custom=true;R.set=copySet(p.set);Object.keys(G.groups).forEach(function(k){if(!(k in R.set.groups))R.set.groups[k]=false;});}
+    if(p.drivers)R.drivers=p.drivers.filter(function(id){return D.users.some(function(u){return u.id===id;});});
+    apply(R);
+    R.stops.forEach(function(x){var o=(p.stops||{})[okey(x.client,x.address)];if(!o)return;
+      x.services.forEach(function(v){if(v.jobId in o.svc)v.on=!!o.svc[v.jobId];});x.on=!!o.on;
+      if(o.drivers)x.drivers=o.drivers.slice();});});
+  SEL.sort(function(a,b){return a-b;});render();return missing;}
+function saveScenario(){hide();if(!D)return;if(ORD&&ORD.open&&(ordChanged().length||holdDiff().length)){scnMsg('Save your stop order changes first.','err');return;}
+  var name=prompt('Name this scenario (for example: Ice only, 1-3 inch snow).\n\nIt saves the current stop order and holds'+(SEL.length?', plus the trucks, services and crew picked below.':'. Pick trucks and services below first if you want those saved too.'));
+  if(!name||!name.trim())return;name=name.trim();
+  var ex=SCN.filter(function(x){return x.name.toLowerCase()===name.toLowerCase();})[0];
+  if(ex&&!confirm('Replace the saved "'+ex.name+'" scenario with this setup?'))return;
+  scnMsg('Saving...');
+  curOrder().then(function(o){var data={order:o,dispatch:dispatchState()};
+    return (ex?SB.from('snow_scenarios').update({data:data,updated_by:ME,updated_at:new Date().toISOString()}).eq('id',ex.id).select('id'):SB.from('snow_scenarios').insert({name:name,data:data,created_by:ME,updated_by:ME}).select('id'));
+  }).then(function(q){if(q.error)throw new Error(q.error.message);var id=q.data&&q.data[0]&&q.data[0].id;return scnLoadList(id).then(function(){scnMsg('Saved "'+esc(name)+'".','ok');});})
+  .catch(function(e){scnMsg('Could not save: '+esc(e.message),'err');});}
+function deleteScenario(){hide();var id=document.getElementById('scnSel').value,x=SCN.filter(function(y){return y.id===id;})[0];
+  if(!x){scnMsg('Choose a scenario to delete first.','err');return;}
+  if(!confirm('Delete the "'+x.name+'" scenario? This only removes the saved setup. Routes and Jobber are not changed.'))return;
+  SB.from('snow_scenarios').delete().eq('id',id).then(function(q){if(q.error)throw new Error(q.error.message);return scnLoadList('');}).then(function(){scnMsg('Deleted "'+esc(x.name)+'".','ok');})
+  .catch(function(e){scnMsg('Could not delete: '+esc(e.message),'err');});}
+function loadScenario(){hide();var id=document.getElementById('scnSel').value,x=SCN.filter(function(y){return y.id===id;})[0];
+  if(!x){scnMsg('Choose a scenario first.','err');return;}
+  var ws=who();if(!ws.value){scnMsg('Choose your name under Dispatcher name first.','err');ws.focus();return;}
+  var dn=ws.options[ws.selectedIndex].text,tgt=x.data.order;
+  scnMsg('Checking the stop order...');
+  curOrder().then(function(cur){
+    var curKeys={};cur.trucks.forEach(function(n){cur.lists[n].forEach(function(o){curKeys[o.key]=1;});});
+    var tl={},seen={};tgt.trucks.forEach(function(n){if(!(n in cur.lists))return;tl[n]=(tgt.lists[n]||[]).filter(function(o){return curKeys[o.key];});tl[n].forEach(function(o){seen[o.key]=1;});});
+    cur.trucks.forEach(function(n){if(!(n in tl))tl[n]=cur.lists[n].slice();});
+    var added=[];cur.trucks.forEach(function(n){cur.lists[n].forEach(function(o){if(!seen[o.key]&&!tl[n].some(function(y){return y.key===o.key;})){tl[n].push(o);added.push(o.client);}});});
+    var routes=[],holds=[];
+    cur.trucks.forEach(function(n){var a=cur.lists[n].map(function(o){return o.key;}).join('\n'),b=tl[n].map(function(o){return o.key;}).join('\n');if(a!==b)routes.push({route:n,keys:tl[n].map(function(o){return o.key;})});
+      var ch={};cur.lists[n].forEach(function(o){ch[o.key]=!!o.held;});
+      tl[n].forEach(function(o){var was=(o.key in ch)?ch[o.key]:false;if(!!o.held!==was)holds.push({stopKey:o.key,trucks:[n],hold:!!o.held});});});
+    var done=function(note){return function(){scnMsg('Loading routes...');return api('init',{}).then(function(d){D=d;RD=null;stormInfo();
+      var miss=applyDispatch(x.data.dispatch);renderScn(id);
+      var t='Loaded "'+esc(x.name)+'".'+note+(x.data.dispatch?' Trucks, services and crew are picked below. Check them, then Dispatch.':' This scenario has no trucks or services saved, so pick them below.');
+      if(miss.length)t+='<br>Not found anymore: '+esc(miss.join(', '))+'.';if(added.length)t+='<br>Added since this scenario was saved, kept at the end of their truck: '+esc(added.join(', '))+'.';
+      scnMsg(t,(miss.length||added.length)?'warn':'ok');});};};
+    if(!routes.length&&!holds.length)return done(' The stop order already matched.')();
+    if(!confirm('Loading "'+x.name+'" changes the stop order'+(holds.length?' and holds':'')+' on '+(routes.length||holds.length)+' truck'+((routes.length||holds.length)===1?'':'s')+' in Job Setup.\n\nRoutes already sent keep their order. Load it?')){hide();return;}
+    scnMsg('Saving the stop order to Job Setup...');
+    return api('routeOrder',{op:'save',dispatcher:dn+' (scenario: '+x.name+')',routes:routes,holds:holds}).then(done(' Stop order switched.'));
+  }).catch(function(e){scnMsg('Could not load: '+esc(e.message),'err');});}
 /* ---------- edit stop order (saves to Job Setup) ---------- */
 var ORD=null,ODRAG=null;
 function okey(c,a){return String(c||'').replace(/\s+/g,' ').trim().toLowerCase()+'|'+String(a||'').replace(/\s+/g,' ').trim().toLowerCase();}
@@ -406,7 +488,7 @@ var VIEW='dispatch',RD=null,RDOPEN={},RDQ='',RDF={route:'',types:{},groups:{}};
 function toggleDefaults(){hide();if(ORD&&ORD.open){if(!closeOrder())return;}VIEW=VIEW==='dispatch'?'defaults':'dispatch';
   var b=document.getElementById('defBtn');b.textContent=VIEW==='defaults'?'Back to dispatch':'Route Defaults';b.className=VIEW==='defaults'?'on':'';
   document.body.className=VIEW==='defaults'?'defs':'';document.getElementById('refBtn').style.display=VIEW==='defaults'?'none':'';
-  if(VIEW==='dispatch'){document.getElementById('defs').style.display='none';if(D){document.getElementById('app').style.display='block';}else load();return;}
+  if(VIEW==='dispatch'){document.getElementById('defs').style.display='none';if(D){document.getElementById('app').style.display='block';renderRoutes();renderScn();}else load();return;}
   document.getElementById('app').style.display='none';document.getElementById('defs').style.display='block';
   if(RD)renderDefaults();else loadDefaults();}
 function refreshView(){if(VIEW==='defaults')loadDefaults();else load();}
@@ -449,7 +531,7 @@ function gate(why,msg){var g=document.getElementById('gate');document.getElement
   g.innerHTML=why==='signin'?'<h2>Sign in first</h2><p>Sign in on <a href="/">Morabito Crew</a> first, then come back to Snow Dispatch.</p>'
     :'<h2>Snow Dispatch is office only</h2><p>'+esc(msg||'Your account does not have access to this page.')+'</p><p><a href="/">Back to Morabito Crew</a></p>';}
 SB.auth.getSession().then(function(r){var ses=r&&r.data&&r.data.session;if(!ses){gate('signin');return;}
-  var em=String(ses.user&&ses.user.email||'').toLowerCase();
+  var em=String(ses.user&&ses.user.email||'').toLowerCase();ME=em;
   SB.from('portal_tiles').select('only_for').eq('tile','Snow Dispatch').limit(1).then(function(q){
     var row=q&&q.data&&q.data[0],list=((row&&row.only_for)||[]).map(function(e){return String(e).toLowerCase();});
     if(!row||list.indexOf(em)<0){gate('denied');return;}
