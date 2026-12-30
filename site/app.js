@@ -242,6 +242,22 @@
       addEmergencyTile();
       addInboxTile();
       addTimecardsTile();
+      addMyTimeTile();
+    });
+  }
+
+  // Anyone with a timesheet they may view (timesheet_people()): the view-only My Timesheet page.
+  function addMyTimeTile() {
+    sb.rpc("timesheet_people").then(function (r) {
+      var list = (r && r.data) || [];
+      if (!list.length || document.getElementById("myTimeTile")) return;
+      var mine = list.some(function (p) { return p.is_me; });
+      var a = document.createElement("a");
+      a.className = "tile"; a.id = "myTimeTile"; a.href = "/my-time/";
+      a.innerHTML = '<span class="ico">' + svg("clock") + "</span>" +
+        '<span class="t">My Timesheet</span><span class="s">' +
+        (list.length > 1 ? "Your hours and your crew's" : mine ? "Your hours, view only" : "Crew hours, view only") + "</span>";
+      grid.appendChild(a);
     });
   }
 

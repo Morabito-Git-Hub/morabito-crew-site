@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>My Timesheet - Morabito Crew</title>
+  <meta name="theme-color" content="#111111">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=3">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=3">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=6">
+  <link rel="stylesheet" href="/my-time/my-time.css?v=1">
+</head>
+<body class="fb mt">
+  <header class="top">
+    <a href="/" aria-label="Morabito Crew home"><img class="wordmark" src="/img/wordmark.png?v=3" alt="Morabito Lawn &amp; Tree Care"></a>
+    <div class="crew-label">CREW</div>
+  </header>
+
+  <main>
+    <h1 class="mt-h1" id="title">My Timesheet</h1>
+    <p class="mt-sub">View only. Hours come from the time clock after the office review.</p>
+
+    <div class="mt-pick" id="pickWrap" hidden>
+      <label for="person">Show timesheet for</label>
+      <select id="person"></select>
+    </div>
+
+    <p class="msg" id="state" role="status" aria-live="polite">Loading...</p>
+    <div id="weeks"></div>
+
+    <div class="mt-key" id="key" hidden>
+      <p><b>This week</b> and <b>Waiting on review</b> can still change. <b>Final</b> weeks match what went to payroll.</p>
+      <p><b class="mk">L</b> lunch taken off &nbsp; <b class="mk">&#9998;</b> adjusted by the office</p>
+      <p>Something look wrong? Call the office at <a id="officeTel" href="#"></a>.</p>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <a href="/">Back to Morabito Crew</a>
+    <span>View only</span>
+  </footer>
+
+  <script src="/vendor/supabase-2.119.2.js"></script>
+  <script src="/config.js"></script>
+  <script src="/my-time/my-time.js?v=1"></script>
+</body>
+</html>
