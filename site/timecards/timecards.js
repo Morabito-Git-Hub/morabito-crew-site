@@ -1,5 +1,9 @@
-// Morabito Crew: Timecards (office only). Review each Monday to Sunday pay week, fix punches,
-// clear flags, approve the week and download the ADP RUN import file.
+// Morabito Crew: Timecards. The office reviews each Monday to Sunday pay week, fixes punches,
+// clears flags, approves the week and downloads the ADP RUN import file. Crew managers (anyone who
+// is someone's approver in pto_accounts) get the same screen for their own team only ("team mode"):
+// they edit and review their people, then approve their team's week (approve_team_week) by
+// Tuesday 11:59 PM; once they approve, their edits lock until they undo it. The database scopes
+// every call to the caller's team.
 // Data comes from timecard_week, save_timecard_edit, get_adp_csv, approve_pay_week and
 // reopen_pay_week (they check the office role too), plus timecard_day_sources for the
 // raw NGTeco punches and Jobber clock-ins shown side by side in the day panel.
@@ -17,6 +21,7 @@
   var COLLAPSE_KEY = "tc-collapsed-v1";
   var INACTIVE_KEY = "tc-show-inactive-v1";
   var week = null, data = null, people = [], sources = null, editing = null, seq = 0;
+  var mode = "office", appr = {}; // appr: member_id -> { manager_id, manager_name, approved_by_name, approved_at }
   var selecting = {}; // member_id -> { date: true }
   var collapsed = {};
   try { collapsed = JSON.parse(localStorage.getItem(COLLAPSE_KEY)) || {}; } catch (e) { collapsed = {}; }
@@ -55,11 +60,20 @@
   function flagged(r) { return !exempt(r.member_id) && (r.flags || []).length > 0; }
   function toReview(r) { return flagged(r) && !r.reviewed; }
   function isOpen() { return data && data.status !== "approved"; }
+  function first(n) { return String(n || "").split(" ")[0]; }
+  function when(ts) {
+    return new Date(ts).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  }
+  function isApproved(id) { return !!(appr[id] && appr[id].approved_at); }
+  // A manager can't change a person's week after approving it (the office still can).
+  function teamLocked(id) { return mode === "team" && isApproved(id); }
+  function teamIds() { return Object.keys(appr); }
+  function teamApproved() { var ids = teamIds(); return ids.length > 0 && ids.every(isApproved); }
   function totalToReview() { return people.reduce(function (s, p) { return s + p.review; }, 0); }
   function state(t, html) { var el = $("state"); if (html) el.innerHTML = t; else el.textContent = t || ""; el.hidden = !t; }
   function cleanErr(e) {
     var m = (e && e.message) || "";
-    return /approved|reopen|office|monday/i.test(m) ? m : "That didn't go through. Check your signal and try again.";
+    return /approved|reopen|office|monday|sunday|manager|team|processed/i.test(m) ? m : "That didn't go through. Check your signal and try again.";
   }
   function act(t, err) { $("actMsg").textContent = t || ""; $("actMsg").className = "msg" + (err ? " err" : ""); }
   function saveCollapsed() { try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(collapsed)); } catch (e) {} }
@@ -95,6 +109,9 @@
       if (my !== seq) return;
       if (res[0].error) { state(cleanErr(res[0].error)); $("app").hidden = true; return; }
       data = res[0].data || { days: [] };
+      mode = data.mode === "team" ? "team" : "office";
+      appr = {};
+      (data.approvals || []).forEach(function (a) { appr[a.member_id] = a; });
       sources = res[1] && !res[1].error && res[1].data ? res[1].data : null;
       selecting = {};
       group(); draw();
@@ -157,14 +174,19 @@
     var approved = data.status === "approved";
     var n = totalToReview();
 
-    $("wkStatus").textContent = approved ? "Approved" : "Open";
-    $("wkStatus").className = "kind " + (approved ? "k-approved" : "k-pending");
     $("wkFlags").textContent = n ? n + " to review" : "Nothing to review";
-    $("approveBtn").hidden = approved;
-    $("reopenBtn").hidden = !approved;
-    $("approveBtn").disabled = !approved && n > 0;
-    $("approveHint").hidden = approved || n === 0;
-    $("approveHint").textContent = n ? "Mark all " + n + " flagged " + (n === 1 ? "day" : "days") + " reviewed to approve this week." : "";
+    if (mode === "office") {
+      $("wkStatus").textContent = approved ? "Approved" : "Open";
+      $("wkStatus").className = "kind " + (approved ? "k-approved" : "k-pending");
+      $("approveBtn").hidden = approved;
+      $("reopenBtn").hidden = !approved;
+      $("approveBtn").disabled = !approved && n > 0;
+      $("approveHint").hidden = approved || n === 0;
+      $("approveHint").textContent = n ? "Mark all " + n + " flagged " + (n === 1 ? "day" : "days") + " reviewed to approve this week." : "";
+      drawTeamStrip();
+    } else {
+      drawTeamHead(n, approved);
+    }
 
     var inactive = people.filter(function (p) { return p.inactive; });
     $("inactiveWrap").hidden = !inactive.length;
@@ -189,6 +211,7 @@
             (p.inactive ? '<span class="kind">Inactive</span>' : "") +
             (allOk ? '<span class="tc-ok" title="All flags reviewed" aria-label="All flags reviewed">&#10003;</span>' : "") +
             (p.exempt ? '<span class="kind">No review needed</span>' : "") +
+            (isApproved(p.id) ? '<span class="kind k-approved">' + (mode === "team" ? "Approved" : "Approved by " + esc(first(appr[p.id].approved_by_name))) + "</span>" : "") +
             (p.review ? '<span class="tc-left">' + p.review + " to review</span>" : "") +
           "</button>" +
           '<div class="tc-sums">' +
@@ -200,7 +223,7 @@
           "</div>" +
         "</div>";
       if (!isCol) {
-        if (isOpen() && p.review && !sel) {
+        if (isOpen() && !teamLocked(p.id) && p.review && !sel) {
           h += '<div class="tc-card-a"><button type="button" class="chip" data-pick="' + esc(p.id) + '">Select days to mark reviewed</button></div>';
         }
         if (sel) {
@@ -217,6 +240,46 @@
     });
     if (!list.length) h = '<p class="empty">' + (only ? "No flagged days this week." : people.length ? "Only inactive people have timecards this week." : "No timecards for this week yet.") + "</p>";
     $("cards").innerHTML = h;
+  }
+
+  // Office: one line per team showing whether its manager approved the week.
+  function drawTeamStrip() {
+    var groups = {}, order = [];
+    (data.approvals || []).forEach(function (a) {
+      if (!groups[a.manager_id]) { groups[a.manager_id] = { name: a.manager_name, total: 0, ok: 0, last: null }; order.push(a.manager_id); }
+      var g = groups[a.manager_id]; g.total++;
+      if (a.approved_at) { g.ok++; if (!g.last || a.approved_at > g.last) g.last = a.approved_at; }
+    });
+    var late = data.deadline && Date.now() >= new Date(data.deadline).getTime();
+    order.sort(function (a, b) { return groups[a].name < groups[b].name ? -1 : 1; });
+    var h = order.map(function (id) {
+      var g = groups[id], done = g.ok >= g.total, wasLate = done && g.last && g.last >= data.deadline;
+      var txt = done ? "Approved " + when(g.last) + (wasLate ? " (late)" : "")
+        : !data.week_ended ? "Week not over yet"
+        : (late ? "LATE, " : "Waiting, ") + g.ok + " of " + g.total + " approved";
+      return '<span class="tc-team ' + (done ? "ok" : late && data.week_ended ? "late" : "wait") + '"><b>' + esc(first(g.name)) + "'s team</b> " + esc(txt) + "</span>";
+    }).join("");
+    $("teamStrip").innerHTML = h ? '<span class="tc-team-l">Manager approvals</span>' + h : "";
+    $("teamStrip").hidden = !h;
+  }
+
+  // Team mode: the manager's own approve / undo buttons and status.
+  function drawTeamHead(n, processed) {
+    var done = teamApproved(), late = data.deadline && Date.now() >= new Date(data.deadline).getTime();
+    var count = teamIds().filter(isApproved).length, total = teamIds().length;
+    $("wkStatus").textContent = processed ? "Processed by the office" : done ? "Team approved" : !data.week_ended ? "Week in progress" : late ? "Late" : "Waiting for you";
+    $("wkStatus").className = "kind " + (processed || done ? "k-approved" : late && data.week_ended ? "k-denied" : "k-pending");
+    $("teamApproveBtn").hidden = processed || done || !total;
+    $("teamUndoBtn").hidden = processed || !count;
+    $("teamApproveBtn").disabled = n > 0 || !data.week_ended;
+    var hint = "";
+    if (processed) hint = "The office processed this week, so it can't change here.";
+    else if (done) hint = "You approved your team's week. Undo it if you need to change something.";
+    else if (!total) hint = "No one on your team has a timecard this week.";
+    else if (!data.week_ended) hint = "You can approve once the week ends on Sunday.";
+    else if (n) hint = "Mark all " + n + " flagged " + (n === 1 ? "day" : "days") + " reviewed to approve your team.";
+    else hint = late ? "This was due Tuesday 11:59 PM. Approve it as soon as you can." : "Due by Tuesday 11:59 PM.";
+    $("approveHint").textContent = hint; $("approveHint").hidden = !hint;
   }
 
   function personById(id) { return people.filter(function (x) { return x.id === id; })[0]; }
@@ -386,7 +449,10 @@
   }
 
   function openEdit(r) {
-    var locked = data.status === "approved";
+    var locked = data.status === "approved" || teamLocked(r.member_id);
+    $("edLocked").textContent = data.status === "approved"
+      ? (mode === "team" ? "The office processed this week, so it can't change here." : "This week is approved. Reopen it to make changes.")
+      : "You approved this week for your team. Undo your team approval to make changes.";
     editing = { r: r, lunch: lunchStart(r), clear: clearStart(r), reset: {}, ng: rawNgteco(r), jb: jobberFor(r) };
     $("edTitle").textContent = r.name + ", " + d(r.work_date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
     $("edLocked").hidden = !locked;
@@ -457,7 +523,7 @@
   function drawPto() {
     var i = pto.info, r = pto.r, h = '<div class="tc-pto-h"><h3>Time off</h3></div>';
     if (pto.flash) h += '<p class="msg tc-pto-ok">' + esc(pto.flash) + "</p>";
-    var locked = data.status === "approved" || i.week_open === false;
+    var locked = data.status === "approved" || i.week_open === false || !!i.team_locked;
     // Time off already on this day
     (i.on_day || []).forEach(function (x) {
       h += '<div class="tc-pto-day"><span><b>' + esc(KIND[x.kind] || x.kind) + " " + h2(x.hours) + " hrs</b>" +
@@ -496,7 +562,8 @@
     }
     // Add form
     if (locked) {
-      h += '<p class="tc-pto-n">This week is approved. Reopen it to add time off.</p>';
+      h += '<p class="tc-pto-n">' + (i.team_locked ? "You approved this week for your team. Undo your team approval to add time off." :
+        mode === "team" ? "The office processed this week, so time off can't be added here." : "This week is approved. Reopen it to add time off.") + "</p>";
     } else if (!pto.open) {
       h += '<button type="button" class="chip tc-pto-open" id="ptoOpen">Add PTO for this day</button>';
     } else {
@@ -705,6 +772,29 @@
     });
   });
 
+  $("teamApproveBtn").addEventListener("click", function () {
+    var n = totalToReview();
+    if (n) { act("Mark all " + n + " flagged " + (n === 1 ? "day" : "days") + " reviewed before approving.", true); return; }
+    var names = people.filter(function (p) { return appr[p.id]; }).map(function (p) { return p.name; }).join(", ");
+    if (!window.confirm("Approve your team's timesheets for " + rangeText(week) + "?\n\n" + names + "\n\nThe office uses these for payroll. You can undo it until the office processes the week.")) return;
+    var b = this; b.disabled = true; act("Approving...");
+    sb.rpc("approve_team_week", { p_week: week }).then(function (res) {
+      b.disabled = false;
+      if (res.error) { act(cleanErr(res.error), true); return; }
+      load().then(function () { act("Approved. Thanks! The office has your team's timesheets."); });
+    });
+  });
+
+  $("teamUndoBtn").addEventListener("click", function () {
+    if (!window.confirm("Undo your approval for " + rangeText(week) + " so you can make changes? Approve again when you're done.")) return;
+    var b = this; b.disabled = true; act("Undoing...");
+    sb.rpc("undo_team_week", { p_week: week }).then(function (res) {
+      b.disabled = false;
+      if (res.error) { act(cleanErr(res.error), true); return; }
+      load().then(function () { act("Approval undone. You can make changes again."); });
+    });
+  });
+
   $("reopenBtn").addEventListener("click", function () {
     if (!window.confirm("Reopen " + rangeText(week) + " so you can make changes? You'll need to approve it again afterwards.")) return;
     var b = this; b.disabled = true; act("Reopening...");
@@ -718,10 +808,18 @@
   // ---------- Start (office only; the database checks this too) ----------
   sb.auth.getSession().then(function (s) {
     if (!s.data || !s.data.session) { state('Sign in on the <a href="/">Morabito Crew home page</a> first.', true); return; }
-    sb.rpc("my_time_off").then(function (res) {
-      var me = res.data && res.data[0];
-      if (!me || !me.is_admin) { state("Timecards are for the office only."); return; }
-      week = lastWeek();
+    sb.rpc("timesheet_status").then(function (res) {
+      var st = res.data;
+      if (!st || !(st.is_admin || st.is_manager)) { state("Timecards are for the office and crew managers."); return; }
+      if (!st.is_admin) {
+        mode = "team";
+        document.title = "Team Timesheets - Morabito Crew";
+        $("modeLabel").textContent = "Team Timesheets"; $("modeLabel").hidden = false;
+        $("footRole").textContent = "Your team only";
+        ["dlBtn", "approveBtn", "reopenBtn"].forEach(function (id) { $(id).hidden = true; });
+      }
+      var q = (location.search.match(/[?&]week=(\d{4}-\d{2}-\d{2})/) || [])[1];
+      week = q && d(q).getDay() === 1 ? q : lastWeek();
       load();
     });
   });

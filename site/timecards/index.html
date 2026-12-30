@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css?v=6">
   <link rel="stylesheet" href="/time-off/time-off.css?v=2">
-  <link rel="stylesheet" href="/timecards/timecards.css?v=5">
+  <link rel="stylesheet" href="/timecards/timecards.css?v=6">
 </head>
 <body class="fb to tc">
   <header class="top">
@@ -25,6 +25,7 @@
     <p class="msg" id="state" role="status" aria-live="polite">Loading...</p>
 
     <div id="app" hidden>
+      <p class="tc-mode" id="modeLabel" hidden></p>
       <div class="tc-head">
         <div class="cal-head">
           <button type="button" class="cal-nav" id="prevWk" aria-label="Previous week">&lsaquo;</button>
@@ -41,8 +42,11 @@
           <button type="button" class="chip" id="dlBtn">Download ADP file</button>
           <button type="button" class="chip tc-approve" id="approveBtn">Approve week</button>
           <button type="button" class="chip" id="reopenBtn" hidden>Reopen week</button>
+          <button type="button" class="chip tc-approve" id="teamApproveBtn" hidden>Approve my team</button>
+          <button type="button" class="chip" id="teamUndoBtn" hidden>Undo my approval</button>
         </div>
         <p class="tc-hint" id="approveHint" hidden></p>
+        <div class="tc-teams" id="teamStrip" hidden></div>
         <p class="msg" id="actMsg" role="status" aria-live="polite"></p>
       </div>
 
@@ -70,7 +74,7 @@
 
   <footer class="foot">
     <a href="/">Back to Morabito Crew</a>
-    <span>Office only</span>
+    <span id="footRole">Office and crew managers</span>
   </footer>
 
   <!-- Edit panel -->
@@ -115,6 +119,6 @@
 
   <script src="/vendor/supabase-2.119.2.js"></script>
   <script src="/config.js"></script>
-  <script src="/timecards/timecards.js?v=8"></script>
+  <script src="/timecards/timecards.js?v=9"></script>
 </body>
 </html>

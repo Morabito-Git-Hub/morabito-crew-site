@@ -130,3 +130,12 @@
 .tc-pto-edit .tc-pto-sub { margin-top: 0; }
 .tc-pto-em { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; margin: 2px 0 10px; }
 .tc-pto-em input { width: 18px; height: 18px; }
+
+/* Team approvals (Dec 30) */
+.tc-mode { margin: 0 4px 8px; font-weight: 800; font-size: 20px; }
+.tc-teams { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
+.tc-team-l { width: 100%; text-align: center; font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.tc-team { font-size: 12.5px; font-weight: 600; border-radius: 999px; padding: 4px 10px; background: var(--paper); border: 1.5px solid var(--line); }
+.tc-team b { font-weight: 800; }
+.tc-team.ok { background: #f1f6ea; border-color: var(--green); }
+.tc-team.late { background: #fff0ef; border-color: #d92d20; }

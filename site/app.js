@@ -115,9 +115,23 @@
 
   // ---------- Render ----------
   var grid = document.getElementById("grid");
+  // The time tools live together on the Time & PTO page (/time/): their own tiles stay off home.
+  var TIME_TILES = ["time clock", "time off", "my timesheet", "timecards"];
+  function timeTile() {
+    var a = document.createElement("a");
+    a.className = "tile"; a.id = "timeTile"; a.href = "/time/";
+    a.innerHTML = '<span class="ico">' + svg("clock") + "</span>" +
+      '<span class="t">Time &amp; PTO</span><span class="s">Timesheets, time clock, time off</span>';
+    return a;
+  }
   function render(tiles) {
     grid.innerHTML = "";
+    var timeAdded = false;
     tiles.forEach(function (t) {
+      if (TIME_TILES.indexOf(String(t.title || "").toLowerCase()) >= 0) {
+        if (!timeAdded) { grid.appendChild(timeTile()); timeAdded = true; }
+        return;
+      }
       var items = visibleItems(t.items);
       if (!items.length) return;
       var single = items.length === 1 && !t.note;
@@ -136,6 +150,28 @@
         (t.subtitle ? '<span class="s">' + esc(t.subtitle) + "</span>" : "");
       grid.appendChild(el);
     });
+    if (!timeAdded && tiles.length) grid.insertBefore(timeTile(), grid.firstChild);
+    if (lastStatus) markTimeTile(lastStatus);
+  }
+
+  // ---------- Timesheet approval banner ----------
+  var bannerEl = document.getElementById("banner");
+  var lastStatus = null;
+  function markTimeTile(s) {
+    var a = document.getElementById("timeTile");
+    if (!a || a.querySelector(".badge-due")) return;
+    var t = s.my_team, now = Date.now(), late = now >= new Date(s.deadline).getTime(), label = "";
+    if (t && t.total > 0 && t.approved < t.total && !s.processed) label = late ? "Late" : "Due Tue";
+    else if (s.is_admin && !s.processed && (s.teams || []).length &&
+             (now >= new Date(s.ready_after).getTime() || s.teams.every(function (x) { return x.approved >= x.total; }))) label = "Ready";
+    if (!label) return;
+    var b = document.createElement("span");
+    b.className = "badge-due" + (label === "Late" ? " late" : ""); b.textContent = label;
+    a.appendChild(b);
+  }
+  function loadBanner() {
+    if (!window.CrewBanner || !bannerEl) return;
+    window.CrewBanner.render(sb, bannerEl).then(function (s) { lastStatus = s; if (s) markTimeTile(s); });
   }
 
   // ---------- Sheets ----------
@@ -218,7 +254,8 @@
   function say(text, isErr) { msg.textContent = text || ""; msg.className = "msg" + (isErr ? " err" : ""); }
 
   function showSignin() {
-    grid.innerHTML = ""; greeting.hidden = true; signin.hidden = false; signOutBtn.hidden = true;
+    grid.innerHTML = ""; greeting.hidden = true; lastStatus = null;
+    if (bannerEl) { bannerEl.innerHTML = ""; bannerEl.hidden = true; } signin.hidden = false; signOutBtn.hidden = true;
     codeForm.hidden = true; emailForm.hidden = false; codeIn.value = ""; say("");
     try { localStorage.removeItem(CACHE_KEY); } catch (e) {}
   }
@@ -241,23 +278,7 @@
       render(tiles);
       addEmergencyTile();
       addInboxTile();
-      addTimecardsTile();
-      addMyTimeTile();
-    });
-  }
-
-  // Anyone with a timesheet they may view (timesheet_people()): the view-only My Timesheet page.
-  function addMyTimeTile() {
-    sb.rpc("timesheet_people").then(function (r) {
-      var list = (r && r.data) || [];
-      if (!list.length || document.getElementById("myTimeTile")) return;
-      var mine = list.some(function (p) { return p.is_me; });
-      var a = document.createElement("a");
-      a.className = "tile"; a.id = "myTimeTile"; a.href = "/my-time/";
-      a.innerHTML = '<span class="ico">' + svg("clock") + "</span>" +
-        '<span class="t">My Timesheet</span><span class="s">' +
-        (list.length > 1 ? "Your hours and your crew's" : mine ? "Your hours, view only" : "Crew hours, view only") + "</span>";
-      grid.appendChild(a);
+      loadBanner();
     });
   }
 
@@ -286,19 +307,6 @@
     a.innerHTML = '<span class="ico">' + svg("sos") + "</span>" +
       '<span class="t">Emergency Contacts</span><span class="s">Crew DOB and who to call</span>';
     grid.appendChild(a);
-  }
-
-  // Payroll office only (time_off_admins): the Timecards review screen.
-  function addTimecardsTile() {
-    sb.rpc("my_time_off").then(function (r) {
-      var me = r && r.data && r.data[0];
-      if (!me || !me.is_admin || document.getElementById("timecardsTile")) return;
-      var a = document.createElement("a");
-      a.className = "tile"; a.id = "timecardsTile"; a.href = "/timecards/";
-      a.innerHTML = '<span class="ico">' + svg("timecard") + "</span>" +
-        '<span class="t">Timecards</span><span class="s">Office only</span>';
-      grid.appendChild(a);
-    });
   }
 
   function friendly(err) {

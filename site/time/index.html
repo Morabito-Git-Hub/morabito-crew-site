@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Time &amp; PTO - Morabito Crew</title>
+  <meta name="theme-color" content="#111111">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=3">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=3">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=6">
+  <link rel="stylesheet" href="/time/time.css?v=1">
+</head>
+<body class="tp">
+  <header class="top">
+    <a href="/" aria-label="Morabito Crew home"><img class="wordmark" src="/img/wordmark.png?v=3" alt="Morabito Lawn &amp; Tree Care"></a>
+    <div class="crew-label">CREW</div>
+  </header>
+
+  <main>
+    <h1 class="tp-h1">Time &amp; PTO</h1>
+    <p class="tp-sub">Your timesheet, the time clock and time off in one place.</p>
+    <div class="tbanners" id="banner" hidden></div>
+    <p class="msg" id="state" role="status" aria-live="polite">Loading...</p>
+    <section class="grid" id="grid" aria-label="Time and PTO"></section>
+  </main>
+
+  <footer class="foot">
+    <a href="/">Back to Morabito Crew</a>
+    <a href="tel:+15185677150">Office (518) 567-7150</a>
+  </footer>
+
+  <div class="sheet-backdrop" id="backdrop" hidden></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <h2 id="sheetTitle"></h2>
+      <button class="sheet-close" id="sheetClose" aria-label="Close">&times;</button>
+    </div>
+    <p class="sheet-note" id="sheetNote" hidden></p>
+    <ul class="sheet-list" id="sheetList"></ul>
+  </section>
+
+  <script src="/vendor/supabase-2.119.2.js"></script>
+  <script src="/config.js"></script>
+  <script src="/time/banner.js?v=1"></script>
+  <script src="/time/time.js?v=1"></script>
+</body>
+</html>

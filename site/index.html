@@ -17,6 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css?v=6">
+  <link rel="stylesheet" href="/time/time.css?v=1">
 </head>
 <body>
   <header class="top">
@@ -44,6 +45,7 @@
     </section>
 
     <p class="greeting" id="greeting" hidden>Good morning</p>
+    <div class="tbanners" id="banner" hidden></div>
     <section class="grid" id="grid" aria-label="Crew tools"></section>
     <button class="install" id="installBtn" hidden>Add Morabito Crew to your home screen</button>
     <p class="offline" id="offline" hidden>You're offline. Links will open once you're back on signal.</p>
@@ -78,6 +80,7 @@
 
   <script src="/vendor/supabase-2.119.2.js"></script>
   <script src="/config.js"></script>
-  <script src="/app.js?v=11"></script>
+  <script src="/time/banner.js?v=1"></script>
+  <script src="/app.js?v=12"></script>
 </body>
 </html>
