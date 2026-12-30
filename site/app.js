@@ -333,9 +333,26 @@
     signin.hidden = false; emailForm.hidden = true;
     say("Morabito Crew isn't connected yet. Check back soon.", true);
   } else {
+    // Draw the portal once per signed-in person. A token refresh (TOKEN_REFRESHED) or a repeat
+    // SIGNED_IN for the same person changes nothing on screen, so it must not rerun showPortal:
+    // its queries can kick off another refresh, and with a wrong device clock that loops until
+    // Supabase answers 429 and the person is signed out (Dec 22). Work is deferred out of the
+    // callback, as Supabase advises, so no query runs while the auth lock is held.
+    var shownUserId = null;
     sb.auth.onAuthStateChange(function (event, session) {
-      if (session && session.user) showPortal(session.user);
-      else { try { localStorage.removeItem("crew-emergency-v1"); } catch (e) {} showSignin(); }
+      if (event === "TOKEN_REFRESHED") return;
+      var user = session && session.user;
+      setTimeout(function () {
+        if (user) {
+          if (user.id === shownUserId) return;
+          shownUserId = user.id;
+          showPortal(user);
+        } else {
+          shownUserId = null;
+          try { localStorage.removeItem("crew-emergency-v1"); } catch (e) {}
+          showSignin();
+        }
+      }, 0);
     });
   }
 })();
