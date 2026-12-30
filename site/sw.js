@@ -1,5 +1,5 @@
 // Morabito Crew service worker: app shell offline, tiles fresh when online.
-var CACHE = "morabito-crew-v18";
+var CACHE = "morabito-crew-v19";
 var SHELL = [
   "/", "/index.html", "/styles.css?v=6", "/app.js?v=11", "/config.js",
   "/feedback/", "/feedback/feedback.js?v=1",

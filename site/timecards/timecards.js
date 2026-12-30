@@ -428,7 +428,7 @@
   // the week's totals, the ADP file and the balance exactly like approved Time Off requests do.
   var KIND = { vacation: "Vacation", sick: "Sick / personal", unpaid: "Unpaid", off: "Time off" };
   var PTO_DAY = 8; // matches payroll_settings.pto_day_hours; only used to prefill the hours
-  var pto = null;  // { r, info, open, kind, over }
+  var pto = null;  // { r, info, open, kind, over, editId }
   function dRange(a, b) { return a === b ? md(a) : md(a) + " - " + md(b); }
   function ptoLeft(kind) {
     var i = pto && pto.info; if (!i) return 0;
@@ -439,7 +439,7 @@
     return !!(i && i.balance_as_of && pto.r.work_date >= i.balance_as_of);
   }
   function loadPto(r, flash) {
-    pto = { r: r, info: null, open: false, kind: "vacation", over: false, flash: flash || "" };
+    pto = { r: r, info: null, open: false, kind: "vacation", over: false, flash: flash || "", editId: null };
     $("edPto").innerHTML = '<p class="tc-none">Loading time off...</p>';
     var mine = pto;
     sb.rpc("timecard_pto_info", { p_member: r.member_id, p_date: r.work_date }).then(function (res) {
@@ -462,8 +462,12 @@
     (i.on_day || []).forEach(function (x) {
       h += '<div class="tc-pto-day"><span><b>' + esc(KIND[x.kind] || x.kind) + " " + h2(x.hours) + " hrs</b>" +
         (x.start_date !== x.end_date ? ", part of " + esc(dRange(x.start_date, x.end_date)) : "") +
-        (x.status === "pending" ? " (waiting for approval)" : "") + (x.note ? '<em>' + esc(x.note) + "</em>" : "") + "</span>" +
-        (x.removable && !locked ? '<button type="button" class="linkbtn" data-ptorm="' + x.id + '">Remove</button>' : "") + "</div>";
+        (x.status === "pending" ? " (waiting for approval)" : "") + (x.note ? '<em>' + esc(x.note) + "</em>" : "") +
+        (x.edit_summary ? '<em>Changed: ' + esc(x.edit_summary) + "</em>" : "") + "</span>" +
+        '<span class="tc-pto-acts">' +
+        (x.editable && !locked && pto.editId !== x.id ? '<button type="button" class="linkbtn" data-ptoed="' + x.id + '">Edit</button>' : "") +
+        (x.removable && !locked ? '<button type="button" class="linkbtn" data-ptorm="' + x.id + '">Remove</button>' : "") + "</span></div>";
+      if (pto.editId === x.id && !locked) h += ptoEditForm(x);
     });
     if (!i.set_up) {
       $("edPto").innerHTML = h + '<p class="tc-none">Time off isn\'t set up for ' + esc(r.name) + " yet.</p>"; return;
@@ -565,6 +569,47 @@
       afterPto("Added " + h2(hrs) + " " + (kind === "sick" ? "sick/personal" : "vacation") + " hours for " + r.name + " on " + md(r.work_date) + ".");
     });
   }
+  // Change time off already on the day (edit_time_off). Approved stays approved; if it was ticked
+  // "Recorded in ADP", saving clears that so it shows again on the Time Off Payroll list.
+  function ptoEditForm(x) {
+    var kinds = x.kind === "off" ? "" : '<fieldset class="kinds"><legend>Type</legend>' +
+      ["vacation", "sick", "unpaid"].map(function (k) {
+        return '<label><input type="radio" name="ptoEdKind" value="' + k + '"' + (x.kind === k ? " checked" : "") + "><span>" + KIND[k] + "</span></label>";
+      }).join("") + "</fieldset>";
+    return '<div class="tc-pto-form tc-pto-edit"><p class="tc-pto-sub">Change this time off</p>' + kinds +
+      '<div class="row2"><div><label class="lbl" for="ptoEdS">First day</label><input class="inp" type="date" id="ptoEdS" value="' + esc(x.start_date) + '"></div>' +
+      '<div><label class="lbl" for="ptoEdE">Last day</label><input class="inp" type="date" id="ptoEdE" value="' + esc(x.end_date) + '"></div></div>' +
+      '<div class="row2"><div><label class="lbl" for="ptoEdH">Hours</label><input class="inp" type="number" id="ptoEdH" min="0.25" max="400" step="0.25" inputmode="decimal" value="' + esc(num(x.hours)) + '"></div>' +
+      '<div><label class="lbl" for="ptoEdN">Note <span class="opt">(optional)</span></label><input class="inp" type="text" id="ptoEdN" maxlength="1000" value="' + esc(x.note || "") + '"></div></div>' +
+      (x.in_payroll ? '<p class="tc-warn">This is already ticked "Recorded in ADP". Saving moves it back to the Payroll list so you can update ADP.</p>' : "") +
+      '<label class="tc-pto-em"><input type="checkbox" id="ptoEdEm" checked> Email ' + esc(String(pto.r.name).split(" ")[0]) + " about the change</label>" +
+      '<div class="tc-pto-btns"><button type="button" class="primary" id="ptoEdSave" data-id="' + x.id + '">Save changes</button>' +
+      '<button type="button" class="linkbtn" id="ptoEdCancel">Cancel</button></div>' +
+      '<p class="msg" id="ptoEdMsg" role="status" aria-live="polite"></p></div>';
+  }
+  function saveEditPto(id) {
+    var x = (pto.info.on_day || []).filter(function (o) { return o.id === id; })[0]; if (!x) return;
+    var k = (document.querySelector('input[name="ptoEdKind"]:checked') || {}).value || x.kind;
+    var s = $("ptoEdS").value, e = $("ptoEdE").value || s, hrs = num($("ptoEdH").value), msg = $("ptoEdMsg");
+    if (!s || e < s) { msg.textContent = "Check the dates."; msg.className = "msg err"; return; }
+    if (!(hrs > 0)) { msg.textContent = "Enter how many hours."; msg.className = "msg err"; return; }
+    var btn = $("ptoEdSave"), email = $("ptoEdEm").checked, name = pto.r.name;
+    btn.disabled = true; msg.textContent = "Saving..."; msg.className = "msg";
+    sb.rpc("edit_time_off", { p_id: id, p_kind: k, p_start: s, p_end: e, p_hours: hrs, p_note: $("ptoEdN").value }).then(function (res) {
+      btn.disabled = false;
+      if (res.error) {
+        var m = res.error.message || "";
+        msg.textContent = /time|hours|dates|week|payroll|crew|changed|pick|note/i.test(m) ? m : "That didn't go through. Check your signal and try again.";
+        msg.className = "msg err"; return;
+      }
+      var out = res.data || {};
+      if (email && out.can_email) sb.functions.invoke("time-off-notify", { body: { id: id, event: "edited" } }).catch(function () {});
+      pto.editId = null;
+      afterPto("Changed " + name + "'s time off: " + (out.summary || "saved") + "." +
+        (out.was_in_payroll ? " It's back on the Time Off Payroll list to update in ADP." : "") +
+        (email && out.can_email ? " " + String(name).split(" ")[0] + " gets an email." : ""));
+    });
+  }
   function removePto(id, btn) {
     if (!btn.classList.contains("armed")) { btn.classList.add("armed"); btn.textContent = "Tap again to remove"; return; }
     btn.disabled = true;
@@ -579,6 +624,9 @@
     if (e.target.closest("#ptoOpen")) { pto.open = true; pto.flash = ""; drawPto(); if ($("ptoHours")) $("ptoHours").focus(); return; }
     if (e.target.closest("#ptoCancel")) { pto.open = false; drawPto(); return; }
     if (e.target.closest("#ptoAdd")) { addPto(); return; }
+    if ((b = e.target.closest("[data-ptoed]"))) { pto.editId = +b.getAttribute("data-ptoed"); pto.flash = ""; drawPto(); return; }
+    if (e.target.closest("#ptoEdCancel")) { pto.editId = null; drawPto(); return; }
+    if ((b = e.target.closest("#ptoEdSave"))) { saveEditPto(+b.getAttribute("data-id")); return; }
     if ((b = e.target.closest("[data-ptorm]"))) { removePto(+b.getAttribute("data-ptorm"), b); }
   });
   $("edPto").addEventListener("change", function (e) {

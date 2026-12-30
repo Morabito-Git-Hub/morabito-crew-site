@@ -3,7 +3,9 @@
 // Brittani) gets a Calendar of everyone's pending and approved time off and a Balances tab
 // (Allison: lawn, Abby: tree, Nick and Brittani: everyone; scoped by pto_balances()), and the payroll
 // role (Brittani only) gets the Payroll tab with the "Recorded in ADP" boxes.
-// All data goes through the database functions in 003_time_off.sql.
+// Managers can change their crew's time off, waiting or approved (edit_time_off, 010_edit_time_off.sql):
+// approvers their own crew, Nick and Brittani everyone; once it's recorded in ADP only the payroll role.
+// All data goes through the database functions in 003_time_off.sql and later migrations.
 (function () {
   "use strict";
   var CFG = window.CREW_CONFIG || {};
@@ -29,7 +31,76 @@
   function notify(id, event) { sb.functions.invoke("time-off-notify", { body: { id: id, event: event } }).catch(function () {}); }
   function cleanErr(e) {
     var m = (e && e.message) || "";
-    return /time|hours|dates|crew|office|request|waiting|unpaid|weeks|payroll|cancel/i.test(m) ? m : "That didn't go through. Check your signal and try again.";
+    return /time|hours|dates|crew|office|request|waiting|unpaid|weeks|payroll|cancel|changed|note|pick|week/i.test(m) ? m : "That didn't go through. Check your signal and try again.";
+  }
+
+  // ---------- Edit time off (managers; edit_time_off decides who may change what) ----------
+  // r needs id, employee, kind, start_date, end_date, hours, note, status; entered_in_payroll if known.
+  function editLink(r) {
+    var wrap = document.createElement("div"); wrap.className = "edit-wrap";
+    var b = document.createElement("button"); b.type = "button"; b.className = "linkbtn";
+    b.textContent = r.status === "pending" ? "Edit request" : "Edit time off";
+    b.addEventListener("click", function () {
+      b.hidden = true;
+      wrap.appendChild(editForm(r, function () { b.hidden = false; }));
+    });
+    wrap.appendChild(b);
+    return wrap;
+  }
+  function editForm(r, onClose) {
+    var f = document.createElement("form"); f.className = "edit-form"; f.noValidate = true;
+    var nm = "ek" + r.id + Math.random().toString(36).slice(2, 7);
+    var who = String(r.employee || "").split(" ")[0] || "them";
+    var own = r.mine != null ? r.mine : (me && r.employee === me.name);
+    var kinds = r.kind === "off" ? "" :
+      '<fieldset class="kinds"><legend>Type</legend>' + ["vacation", "sick", "unpaid"].map(function (k) {
+        return '<label><input type="radio" name="' + nm + '" value="' + k + '"' + (r.kind === k ? " checked" : "") + "><span>" + esc(KIND[k]) + "</span></label>";
+      }).join("") + "</fieldset>";
+    f.innerHTML =
+      '<p class="edit-h">Change ' + esc(own ? "your" : who + "'s") + " " + (r.status === "approved" ? "approved time off" : "request") + "</p>" + kinds +
+      '<div class="row2"><div><label class="lbl">First day</label><input class="inp" type="date" data-f="s" value="' + esc(r.start_date) + '"></div>' +
+      '<div><label class="lbl">Last day</label><input class="inp" type="date" data-f="e" value="' + esc(r.end_date) + '"></div></div>' +
+      '<label class="lbl">Total hours</label><input class="inp" type="number" data-f="h" min="0.25" max="400" step="0.25" inputmode="decimal" value="' + esc(Number(r.hours)) + '">' +
+      '<label class="lbl">Note <span class="opt">(optional)</span></label><textarea class="inp" data-f="n" rows="2" maxlength="1000"></textarea>' +
+      (r.entered_in_payroll ? '<p class="req-sub edit-warn">This is already recorded in ADP. Saving moves it back to "To record in ADP" so you can update ADP.</p>' : "") +
+      (r.status === "approved" ? '<p class="req-sub">It stays approved, with you as the approver.</p>' : "") +
+      (own ? "" : '<label class="paycheck"><input type="checkbox" data-f="em" checked> Email ' + esc(who) + " about the change</label>") +
+      '<div class="btns"><button type="submit" class="btn-ok">Save changes</button><button type="button" class="btn-no">Cancel</button></div>' +
+      '<p class="msg" role="status" aria-live="polite"></p>';
+    var q = function (k) { return f.querySelector('[data-f="' + k + '"]'); };
+    var msg = f.querySelector(".msg");
+    q("n").value = r.note || "";
+    q("s").addEventListener("change", function () { if (!q("e").value || q("e").value < q("s").value) q("e").value = q("s").value; });
+    f.querySelector(".btn-no").addEventListener("click", function () { f.remove(); onClose(); });
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var k = (f.querySelector('input[name="' + nm + '"]:checked') || {}).value || r.kind;
+      var s = q("s").value, en = q("e").value || s, h = parseFloat(q("h").value);
+      if (!s || en < s) { msg.className = "msg err"; msg.textContent = "Check the dates."; return; }
+      if (!(h > 0)) { msg.className = "msg err"; msg.textContent = "Enter how many hours."; return; }
+      var btns = f.querySelectorAll("button"); btns.forEach(function (b) { b.disabled = true; });
+      msg.className = "msg"; msg.textContent = "Saving...";
+      var email = q("em") ? q("em").checked : false;
+      sb.rpc("edit_time_off", { p_id: r.id, p_kind: k, p_start: s, p_end: en, p_hours: h, p_note: q("n").value }).then(function (res) {
+        if (res.error) {
+          btns.forEach(function (b) { b.disabled = false; });
+          msg.className = "msg err"; msg.textContent = cleanErr(res.error); return;
+        }
+        var out = res.data || {};
+        if (email && out.can_email) notify(r.id, "edited");
+        var done = "Changed " + (own ? "your" : r.employee + "'s") + " time off: " + (out.summary || "saved") + "." +
+          (out.was_in_payroll ? " It's back on the Payroll list to update in ADP." : "") +
+          (email && out.can_email ? " " + who + " gets an email." : "");
+        load().then(function () { state(done); window.scrollTo({ top: 0, behavior: "smooth" }); });
+      });
+    });
+    return f;
+  }
+  function changedLine(r) {
+    if (!r.edit_summary) return null;
+    var p = document.createElement("p"); p.className = "req-sub";
+    p.textContent = "Changed" + (r.edited_by ? " by " + r.edited_by : "") + ": " + r.edit_summary;
+    return p;
   }
 
   // Weekdays between two dates x 8 hours, as a starting guess for the hours box.
@@ -89,6 +160,12 @@
       (r.status === "pending" && !opts.who ? '<p class="req-sub">Waiting on ' + esc(r.approver) + "</p>" : "");
     if (r.note) { var p = document.createElement("p"); p.className = "req-note"; p.textContent = r.note; li.appendChild(p); }
     if (r.decision_note) { var q = document.createElement("p"); q.className = "req-sub"; q.textContent = "Note: " + r.decision_note; li.appendChild(q); }
+    var ch = changedLine(r); if (ch) li.appendChild(ch);
+    if (opts.payroll && r.payroll_changed && !r.entered_in_payroll) {
+      var pc = document.createElement("p"); pc.className = "req-sub edit-warn";
+      pc.textContent = "Changed after it was recorded in ADP. Update it in ADP, then tick the box again.";
+      li.appendChild(pc);
+    }
 
     var selfLogged = r.self_managed && r.status === "approved";
     // The database decides (can_cancel): waiting requests, and approved time off whose first day is
@@ -139,6 +216,7 @@
       });
       li.appendChild(box);
     }
+    if (opts.who && r.can_edit && !r.mine_to_decide) li.appendChild(editLink(r));
     if (opts.payroll && r.status === "approved") {
       var lab = document.createElement("label"); lab.className = "paycheck";
       lab.innerHTML = '<input type="checkbox"' + (r.entered_in_payroll ? " checked" : "") + "> Recorded in ADP";
@@ -257,6 +335,8 @@
           '<span class="when">' + hrs(r.hours) + " hrs</span></div>" +
           '<div class="req-dates">' + esc(range(r)) + "</div>" +
           (r.status === "pending" ? '<p class="req-sub">Waiting on ' + esc(r.approver) + "</p>" : "");
+        var ch = changedLine(r); if (ch) li.appendChild(ch);
+        if (r.can_edit) li.appendChild(editLink(r));
         ul.appendChild(li);
       });
     }
@@ -293,7 +373,7 @@
     var CREW = { lawn: "Lawn", tree: "Tree", office: "Office" };
     function cap(c) { return CREW[c] || "No crew"; }
     function num(n) { return n == null ? "--" : hrs(n); }
-    function histItem(h, asOf, t) {
+    function histItem(h, asOf, t, who) {
       var li = document.createElement("li");
       var future = h.start_date > t;
       li.className = "hist-row";
@@ -302,6 +382,8 @@
         '<span class="kind">' + esc(KIND[h.kind] || h.kind) + "</span>" +
         (h.status === "pending" ? '<span class="kind k-pending">Waiting</span>' : future ? '<span class="kind k-upcoming">Upcoming</span>' : "") +
         '<span class="hist-h">' + hrs(h.hours) + " hrs</span>";
+      if (h.edit_summary) { var c = document.createElement("span"); c.className = "hist-ch"; c.textContent = "Changed: " + h.edit_summary; li.appendChild(c); }
+      if (h.can_edit && h.id) li.appendChild(editLink(Object.assign({ employee: who }, h)));
       return li;
     }
     function card(p) {
@@ -352,7 +434,7 @@
           var h1 = document.createElement("h3"); h1.className = "hist-h3";
           h1.textContent = asOf ? "Since " + day(asOf) : "Time off";
           var u1 = document.createElement("ul"); u1.className = "hist";
-          since.forEach(function (h) { u1.appendChild(histItem(h, asOf, t)); });
+          since.forEach(function (h) { u1.appendChild(histItem(h, asOf, t, p.employee)); });
           wrap.appendChild(h1); wrap.appendChild(u1);
         }
         if (before.length) {
@@ -361,7 +443,7 @@
           var n2 = document.createElement("p"); n2.className = "req-sub";
           n2.textContent = "Already counted in the " + day(asOf) + " balance. These came from payroll records, so a date may be the pay week rather than the exact day.";
           var u2 = document.createElement("ul"); u2.className = "hist";
-          before.forEach(function (h) { u2.appendChild(histItem(h, asOf, t)); });
+          before.forEach(function (h) { u2.appendChild(histItem(h, asOf, t, p.employee)); });
           wrap.appendChild(h2); wrap.appendChild(n2); wrap.appendChild(u2);
         }
       }
