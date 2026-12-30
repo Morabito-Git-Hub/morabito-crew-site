@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Snow Dispatch - Morabito Crew</title>
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=3">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=3">
+<script src="/vendor/supabase-2.119.2.js"></script>
+<script src="/config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:'Space Grotesk',Arial,sans-serif;background:#f4f4f4;color:#111;font-size:15px;line-height:1.5}
+select,button,input{font-family:inherit}
+.top{background:#000;color:#fff;padding:16px 18px 14px;font-weight:bold;font-size:18px}
+.top span{color:#F04C23}.top button{width:auto;margin:0;padding:6px 10px;font-size:13px;background:#333}
+.wrap{padding:20px 16px;max-width:760px;margin:0 auto}
+.card{background:#fff;border-radius:10px;padding:20px;margin-bottom:22px;border:1px solid #ddd}
+h2{font-size:17px;margin:0 0 16px}label.small{font-size:13px;color:#555;display:block;margin-bottom:8px}
+select{width:100%;font-size:16px;padding:10px;border:1px solid #bbb;border-radius:6px;background:#fff}
+button{width:100%;font-size:17px;font-weight:bold;padding:15px;margin-top:16px;border:0;border-radius:8px;background:#F04C23;color:#fff;cursor:pointer}
+button:disabled{opacity:.5}button.secondary{background:#444}
+.routes{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.route{border:2px solid #ddd;border-radius:10px;padding:14px;cursor:pointer;background:#fff}.route.sel{border-color:#F04C23}
+.route b{display:block;margin-bottom:4px}.muted{color:#666;font-size:13px}
+.seg{display:flex;border:1px solid #bbb;border-radius:8px;overflow:hidden}
+.seg span{flex:1;text-align:center;padding:9px 6px;font-size:14px;cursor:pointer;background:#fff;border-left:1px solid #bbb}
+.seg span:first-child{border-left:0}.seg span.on{background:#111;color:#fff}
+.picker{display:flex;justify-content:space-between;align-items:center;width:100%;margin:0;padding:10px 12px;font-size:15px;font-weight:normal;background:#fff;color:#111;border:1px solid #bbb;border-radius:6px;text-align:left}
+.picker.sm{font-size:14px;padding:8px 10px}
+.names{font-size:12px;color:#7F8152;margin-top:5px;line-height:1.4}
+.panel{display:none;border:1px solid #ddd;border-radius:8px;margin-top:6px;padding:6px 10px;max-height:260px;overflow:auto;background:#fafafa}
+.panel.open{display:block}.panel label{display:flex;gap:10px;align-items:center;padding:7px 0;font-size:14px;border-bottom:1px solid #eee;cursor:pointer}
+.panel label:last-child{border-bottom:0}.panel input{width:18px;height:18px}
+.panel a{display:block;font-size:13px;color:#565F29;padding:6px 0;cursor:pointer;text-decoration:underline}
+.stop{border-top:1px solid #eee;padding:18px 0}.stop.off{opacity:.45}
+.stophead{display:flex;gap:10px;align-items:flex-start}.stophead input{width:22px;height:22px;margin-top:2px}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;background:#eee;color:#555;margin-left:6px;vertical-align:middle}
+.svcs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 10px 32px}
+.svc{border:1px solid #bbb;border-radius:18px;padding:7px 14px;font-size:14px;cursor:pointer;user-select:none;background:#fff}
+.svc.on{background:#F04C23;border-color:#F04C23;color:#fff}
+#svcAll .svc.on{background:#565F29;border-color:#565F29}
+.svcs .svc{padding:2px 10px;font-size:12px;border-radius:12px}
+.stopassign{margin-left:32px}
+.msg{padding:16px;border-radius:10px;margin-bottom:22px;display:none}.ok{background:#D9EAD3}.err{background:#F4CCCC}.warn{background:#FFF2CC}
+#svcAll{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.sticky{position:sticky;bottom:0;background:#fff;padding:8px 0 4px}
+.whenrow{display:flex;gap:10px;margin-top:10px}.whenrow input{flex:1;font-size:16px;padding:9px;border:1px solid #bbb;border-radius:6px;background:#fff;min-width:0}
+.sched{border-top:1px solid #eee;padding:14px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}.sched:first-child{border-top:0}
+.sched button{width:auto;margin:0;padding:8px 14px;font-size:14px;background:#444}.sched button.danger{background:#B3261E}
+
+.links{display:flex;gap:18px;margin:-6px 0 12px}.links a{font-size:14px;color:#565F29;text-decoration:underline;cursor:pointer}
+.route .rtop{display:flex;gap:8px;align-items:center;margin-bottom:4px}.route .box{width:18px;height:18px;border:2px solid #bbb;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;color:#fff;flex:none}
+.route.sel .box{background:#F04C23;border-color:#F04C23}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.chips .svc.on{background:#565F29;border-color:#565F29}
+.tag.c{background:#FDE3D6;color:#A3401A}.tag.r{background:#E4EFD3;color:#4E5A22}
+.rsec{padding:0}.rhead{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;cursor:pointer}.rhead b{font-size:16px}.caret{font-size:18px;color:#666}
+.rbody{padding:0 20px 8px;border-top:1px solid #eee;padding-top:16px}
+label.chk{display:flex;gap:10px;align-items:center;margin:18px 0 6px;font-size:15px;cursor:pointer}label.chk input{width:20px;height:20px}
+.custom{background:#fafafa;border:1px solid #eee;border-radius:8px;padding:12px;margin-bottom:6px}
+.pill{display:inline-block;border:1px solid #ccc;border-radius:12px;padding:2px 10px;font-size:12px;background:#fff;color:#333}.pill.off{color:#999;text-decoration:line-through}.pill.hold{background:#FFF2CC;border-color:#E6C35C;color:#7A5B00}
+.note{background:#FFF8E1;border-radius:6px;padding:6px 10px;font-size:13px;margin:8px 0 0 0}
+.dstop{border-top:1px solid #eee;padding:14px 0}.dstop:first-child{border-top:0;padding-top:4px}.dstop .svcs{margin:8px 0 0 0}
+.search{width:100%;font-size:16px;padding:10px;border:1px solid #bbb;border-radius:6px;margin-bottom:12px}
+.top .btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.top .btns a.mapBtn{flex:1;min-width:140px;max-width:220px;padding:9px 12px;font-size:14px;font-weight:bold;margin:0;border-radius:8px;background:#333;color:#fff;text-decoration:none;text-align:center;box-sizing:border-box;display:flex;align-items:center;justify-content:center}.top .btns button{flex:1;min-width:140px;max-width:220px;padding:9px 12px;font-size:14px}.top button.on{background:#F04C23}.top .btns a.mapBtn.on{background:#F04C23}
+.mapsBar{display:flex;gap:8px;padding:8px 10px;background:#222}.mapsBar button{width:auto;margin:0;padding:8px 14px;font-size:14px;background:#444}
+body.defs{background:#E3EED3}body.defs .card{border-color:#B9CC98}body.defs .top{background:#3F4A1C}
+.fsel{width:100%;font-size:15px;padding:9px;border:1px solid #bbb;border-radius:6px;background:#fff;margin-bottom:12px}
+.info{background:#f4f4f4;border-radius:8px;padding:10px 12px;font-size:13px;color:#444;margin-bottom:14px}.info a{color:#565F29}
+.gobar{position:sticky;bottom:0;background:#fff;padding:10px 16px 12px;border:1px solid #ddd;border-radius:10px;margin-bottom:22px;box-shadow:0 -4px 12px rgba(0,0,0,.06)}.gobar button{margin-top:0}
+.ordRow{display:flex;align-items:center;gap:10px;padding:10px 8px;border-bottom:1px solid #eee;background:#fff}
+.ordRow.drag{opacity:.4}.ordRow.over{box-shadow:inset 0 3px 0 #F04C23}.ordList.over{background:#FFF3EE}
+.ordNum{min-width:26px;height:26px;border-radius:13px;background:#333;color:#fff;font-weight:bold;font-size:13px;display:flex;align-items:center;justify-content:center}
+.ordTxt{flex:1;min-width:0}.ordTxt b{display:block;font-size:14px}.ordTxt .muted{display:block;font-size:12px}
+.ordBtns{display:flex;gap:4px;align-items:center;flex-wrap:nowrap;justify-content:flex-end}
+.ordBtns button{width:auto;margin:0;padding:6px 10px;font-size:14px;background:#444}
+.ordBtns select{font-size:13px;padding:5px;border:1px solid #bbb;border-radius:6px;max-width:140px}
+.ordGrip{cursor:grab;color:#999;font-size:18px;padding:0 2px;user-select:none}
+.ordList{min-height:44px;border:1px solid #eee;border-radius:8px;overflow:hidden}
+.ordEmpty{padding:12px;color:#888;font-size:13px}.ordChg{color:#F04C23;font-size:13px;font-weight:bold;margin-left:6px}
+.ordBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.ordBar select{font-size:15px;padding:8px;border:1px solid #bbb;border-radius:6px}
+.ordBar button{width:auto;margin:0;padding:11px 18px;font-size:15px}
+@media (max-width:600px){.ordRow{flex-wrap:wrap}.ordBtns{width:100%;justify-content:flex-start;padding-left:36px}.ordGrip{display:none}}
+.ordRow.held{background:#f2f2f2}.ordRow.held .ordTxt,.ordRow.held .ordNum{opacity:.5}
+.stop.held{opacity:.55}
+.tag.hold{background:#777;color:#fff}
+.ordBtns button.hbtn{font-size:12px;font-weight:700;background:#444}.ordBtns button.hbtn.un{background:#F04C23}
+#holdDlg{position:absolute;left:0;top:0;right:0;background:rgba(0,0,0,.45);display:none;z-index:9999}
+.hdBox{position:absolute;left:50%;transform:translateX(-50%);background:#fff;border-radius:12px;padding:20px;max-width:440px;width:calc(100% - 32px);box-sizing:border-box;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.hdBtns{display:flex;gap:8px;margin-top:18px}.hdBtns button{margin:0}
+.top .home{color:#fff;text-decoration:none;font-size:13px;font-weight:600;opacity:.8;display:inline-block;margin-bottom:6px}
+#gate{max-width:520px;margin:40px auto;padding:0 16px}#gate a{color:#F04C23;font-weight:bold}
+</style></head><body>
+<div class="top"><a class="home" href="/">&#8249; Crew app</a><div>MORABITO <span>SNOW DISPATCH</span></div><div class="btns"><button id="defBtn" onclick="toggleDefaults()">Route Defaults</button><button id="refBtn" onclick="refreshView()">Refresh</button><a id="mapBtn" class="mapBtn" href="#" onclick="toggleMaps();return false;">Property Maps</a></div></div>
+<div id="mapsView" style="display:none"><div class="mapsBar" id="mapsFull"><button onclick="mapsFullscreen()">Full screen editor</button></div><iframe id="mapsFrame" title="Snow Property Maps" allow="fullscreen" style="width:100%;border:0;display:block;background:#eef1ec"></iframe></div>
+<div id="gate" class="card" style="display:none"></div>
+<div class="wrap" id="wrapMain" style="display:none">
+  <div id="msg" class="msg"></div>
+  <div id="loading" class="card">Loading routes and team from Jobber...</div>
+  <div id="defs" style="display:none">
+    <div class="card"><h2>Route Defaults</h2>
+      <div class="info">These are the default routes: stop order, default crew, property types and services. It does not show changes made when a storm is dispatched, like a different crew or a skipped stop.<br><br>To change the default stop order, move a stop to another truck, or put a stop on hold, click <b>Edit stop order</b>.</div>
+      <button onclick="openOrder()" style="margin:0 0 16px">Edit stop order</button>
+      <h2 style="margin:18px 0 4px">Filter displayed routes:</h2>
+      <label class="small">Filters only change what you see on this page. They don't change any routes.</label>
+      <select id="dRoute" class="fsel" onchange="RDF.route=this.value;renderDefaults()"></select>
+      <input id="dSearch" class="search" placeholder="Search a client or address" oninput="RDQ=this.value;renderDefaults()">
+      <label class="small">Property types</label><div id="dTypes" class="chips" style="margin-bottom:12px"></div>
+      <label class="small">Services</label><div id="dSvcs" class="chips" style="margin-bottom:14px"></div>
+      <div class="links" style="margin:0"><a onclick="openAllDefs(true)">Expand all</a><a onclick="openAllDefs(false)">Collapse all</a><a onclick="clearDefFilters()">Clear filters</a></div>
+      <div id="dUpdated" class="muted" style="margin-top:8px"></div>
+    </div>
+    <div id="dList"></div>
+  </div>
+  <div id="ordView" style="display:none"></div>
+  <div id="app" style="display:none">
+    <div class="card"><label class="small">Dispatcher name</label><select id="dispatcher"></select></div>
+    <div class="card"><h2>1. Pick routes</h2>
+      <div class="links"><a onclick="selAll(true)">Select all</a><a onclick="selAll(false)">Deselect all</a></div>
+      <div id="routes" class="routes"></div>
+    </div>
+    <div id="setBox" class="card" style="display:none"><h2>2. Properties and services for all selected routes</h2>
+      <label class="small">Property types</label><div id="gTypes" class="chips"></div>
+      <label class="small" style="margin-top:18px">Services</label><div id="gSvcs" class="chips"></div>
+      <div class="muted" style="margin-top:10px">Plow and Salt include shared road and seasonal stops. A route set to "Customize this route's services" keeps its own choices.</div>
+    </div>
+    <div id="routeList"></div>
+    <div id="sendBox" class="card" style="display:none"><h2>3. Send</h2>
+      <label class="small">When should these visits start?</label><div class="seg" id="whenSeg"></div>
+      <div id="whenPick" class="whenrow" style="display:none"><input type="date" id="wDate" onchange="W.date=this.value;renderSend()"><input type="time" id="wTime" step="900" onchange="W.time=this.value;renderSend()"></div>
+      <div id="whenNote" class="muted" style="margin-top:6px"></div>
+    </div>
+    <div id="goBar" class="gobar" style="display:none"><button id="go" onclick="dispatchAll(null)">Dispatch</button><div id="msgRoute" class="msg" style="margin:12px 0 0"></div></div>
+    <div class="card" id="schedCard" style="display:none"><h2>Scheduled dispatches</h2>
+      <div class="muted" style="margin-bottom:6px">These visits are already in Jobber for a later time. Cancel removes them from Jobber. Customers and crews are not notified.</div>
+      <div id="schedList"></div><div id="msgSched" class="msg" style="margin:14px 0 0"></div>
+    </div>
+    <div class="card"><h2>End of storm</h2>
+      <div class="muted" id="stormInfo"></div>
+      <button class="secondary" id="endBtn" onclick="endStorm(false)">End storm - remove skipped visits</button><div id="msgStorm" class="msg" style="margin:14px 0 0"></div>
+    </div>
+  </div>
+</div>
+<script>
+/* Crew app: no key in the page. Requests go to the snow-dispatch edge function with your sign-in. */
+var CFG=window.CREW_CONFIG||{};
+var SB=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+var FN_URL=CFG.SUPABASE_URL+'/functions/v1/snow-dispatch';
+function sdRaw(body){return SB.auth.getSession().then(function(r){var t=r&&r.data&&r.data.session&&r.data.session.access_token;
+  if(!t){gate('signin');throw new Error('Not signed in');}
+  return fetch(FN_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t,'apikey':CFG.SUPABASE_KEY},body:body});});}
+window.sdRaw=sdRaw;
+// Property Maps: the map editor loads inside this page (works on phones too)
+function mapsHeight_(){var h=(window.screen&&screen.availHeight)||800;return Math.round(Math.min(Math.max(h-150,520),1000));}
+function toggleMaps(){
+  var v=document.getElementById('mapsView'),f=document.getElementById('mapsFrame'),wrap=document.querySelector('.wrap'),btn=document.getElementById('mapBtn');
+  if(v.style.display!=='none'){
+    try{var w=f.contentWindow;if(w&&w.dirty&&!confirm('This map has unsaved changes. Go back to dispatch anyway?'))return;}catch(e){}
+    v.style.display='none';wrap.style.display='';btn.classList.remove('on');btn.textContent='Property Maps';return;
+  }
+  v.style.display='';wrap.style.display='none';btn.classList.add('on');btn.textContent='Back to dispatch';
+  f.style.height=mapsHeight_()+'px';
+  document.getElementById('mapsFull').style.display=(document.fullscreenEnabled||document.webkitFullscreenEnabled)?'':'none';
+  if(f.getAttribute('data-loaded'))return;
+  f.srcdoc='<p style="font-family:Arial;padding:20px">Loading maps...</p>';
+  api('maps',{fn:'html'}).then(function(html){
+    var inj='<script>var MAPS_URL="crew",MAPS_KEY="";window.fetch=function(u,o){return parent.sdRaw(o.body);};<\/script>';
+    f.srcdoc=String(html).replace('<head>','<head>'+inj);f.setAttribute('data-loaded','1');
+  }).catch(function(e){f.srcdoc='<p style="font-family:Arial;padding:20px;color:#b3261e">Could not load the maps: '+String(e.message||e).replace(/</g,'&lt;')+'. Tap Back to dispatch and try again.</p>';});
+}
+function mapsFullscreen(){var f=document.getElementById('mapsFrame');var go=f.requestFullscreen||f.webkitRequestFullscreen;if(go)go.call(f);}
+var D=null,SEL=[],RS={},G=null,OPEN='',CX=null,W=(function(){var t=new Date();t.setDate(t.getDate()+1);function p(n){return(n<10?'0':'')+n;}return{mode:'now',date:t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate()),time:'08:00'};})();
+var ORDER=['Plow','Salt','Shovel and/or Calcium','Inspection'],TYPES=['Commercial','Residential'];
+function api(action,extra){var b={action:action};for(var k in extra)b[k]=extra[k];
+  return sdRaw(JSON.stringify(b)).then(function(r){return r.json();})
+  .then(function(j){if(!j.ok)throw new Error(j.error||'Something went wrong');return j.data;});}
+function show(t,c,where){var m=document.getElementById(where||'msg');m.className='msg '+c;m.innerHTML=t;m.style.display='block';try{m.scrollIntoView({behavior:'smooth',block:'nearest'});}catch(e){}}
+function hide(){['msg','msgRoute','msgStorm','msgSched'].forEach(function(id){var m=document.getElementById(id);if(m)m.style.display='none';});}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function nameOf(id){var u=D.users.filter(function(x){return x.id===id;})[0];return u?u.name:'';}
+function names(ids){return ids.length?ids.map(nameOf).join(', '):'Nobody assigned yet';}
+function same(a,b){if(a.length!==b.length)return false;return a.slice().sort().join('|')===b.slice().sort().join('|');}
+function grp(n){n=String(n||'');if(/inspection/i.test(n))return 'Inspection';if(/plow/i.test(n))return 'Plow';if(/salt/i.test(n))return 'Salt';if(/shovel|calcium/i.test(n))return 'Shovel and/or Calcium';return clean(n);}
+function clean(n){return String(n||'').replace(/\s*\((per|seasonal)\)\s*/ig,' ').trim();}
+function byOrder(a,b){var x=ORDER.indexOf(a),y=ORDER.indexOf(b);return (x<0?99:x)-(y<0?99:y)||(a<b?-1:1);}
+function who(){return document.getElementById('dispatcher');}
+
+/* ---------- state ---------- */
+function makeRoute(i){var src=D.routes[i];
+  return {i:i,name:src.name,drivers:(src.defaultDriverIds||[]).slice(),open:false,custom:false,set:null,
+    stops:src.stops.map(function(s){return{stop:s.stop,client:s.client,address:s.address,propertyType:s.propertyType||'',held:!!s.held,heldSvc:s.heldServices||[],on:true,drivers:null,
+      services:s.services.map(function(v){return{jobId:v.jobId,service:v.service,def:v.on,on:v.on};})};})};}
+function settingsOf(R){return R.custom?R.set:G;}
+function typeOk(set,t){if(!t)return set.types.Commercial||set.types.Residential;return !!set.types[t];}
+function apply(R){var set=settingsOf(R);
+  R.stops.forEach(function(s){var ok=typeOk(set,s.propertyType);s.services.forEach(function(v){v.on=ok&&!!set.groups[grp(v.service)];});s.on=s.services.some(function(v){return v.on;});});}
+function copySet(s){return{types:JSON.parse(JSON.stringify(s.types)),groups:JSON.parse(JSON.stringify(s.groups))};}
+function crew(R,s){return s.drivers||R.drivers;}
+
+/* ---------- load ---------- */
+function load(keep){if(!keep)hide();document.getElementById('loading').style.display='block';document.getElementById('app').style.display='none';
+  api('init',{}).then(function(d){D=d;SEL=[];RS={};OPEN='';
+    var g={};d.routes.forEach(function(r){r.stops.forEach(function(s){s.services.forEach(function(v){var k=grp(v.service);if(!(k in g))g[k]=false;if(v.on)g[k]=true;});});});
+    G={types:{Commercial:true,Residential:true},groups:g};
+    var w='';try{w=localStorage.getItem('dispatcher')||'';}catch(e){}
+    var ds=who();ds.innerHTML='<option value="">Choose your name</option>'+d.users.map(function(u){return '<option value="'+u.id+'"'+(u.id===w?' selected':'')+'>'+esc(u.name)+'</option>';}).join('');
+    ds.onchange=function(){try{localStorage.setItem('dispatcher',ds.value);}catch(e){}};
+    stormInfo();render();
+    document.getElementById('loading').style.display='none';if(VIEW==='dispatch')document.getElementById('app').style.display='block';
+  }).catch(function(e){document.getElementById('loading').style.display='none';show('Could not load: '+esc(e.message),'err');});}
+
+/* ---------- route selection ---------- */
+function lastRunHtml(r){return r.lastRun?'<br>'+(r.lastRun.scheduled?'<b style="color:#F04C23">':'')+esc(r.lastRun.label)+(r.lastRun.scheduled?'</b>':''):'';}
+function renderRoutes(){document.getElementById('routes').innerHTML=D.routes.map(function(r,i){var on=SEL.indexOf(i)>=0;
+  return '<div class="route'+(on?' sel':'')+'" onclick="pick('+i+')"><div class="rtop"><span class="box">'+(on?'&#10003;':'')+'</span><b>'+esc(r.name)+'</b></div><span class="muted">'+r.stops.length+' stops'+lastRunHtml(r)+'</span></div>';}).join('')||'<div class="muted">No routes yet. Set them up on the Job Setup tab.</div>';}
+function pick(i){hide();var at=SEL.indexOf(i);if(at>=0)SEL.splice(at,1);else{SEL.push(i);SEL.sort(function(a,b){return a-b;});if(!RS[i])RS[i]=makeRoute(i);apply(RS[i]);}render();}
+function selAll(on){hide();SEL=[];if(on)D.routes.forEach(function(r,i){SEL.push(i);if(!RS[i])RS[i]=makeRoute(i);apply(RS[i]);});render();}
+
+/* ---------- settings ---------- */
+function groupsIn(list){var t={};list.forEach(function(R){R.stops.forEach(function(s){s.services.forEach(function(v){var k=grp(v.service);t[k]=t[k]||{on:0,all:0};t[k].all++;if(v.on&&s.on)t[k].on++;});});});return t;}
+function typeCount(list,t){var n=0;list.forEach(function(R){R.stops.forEach(function(s){if(s.propertyType===t)n++;});});return n;}
+function chipsHtml(set,list,fnT,fnG){var g=groupsIn(list);
+  var types=TYPES.map(function(t){return '<span class="svc'+(set.types[t]?' on':'')+'" onclick="'+fnT+'(\''+t+'\')">'+t+' ('+typeCount(list,t)+')</span>';}).join('');
+  var svcs=Object.keys(g).sort(byOrder).map(function(k){return '<span class="svc'+(set.groups[k]?' on':'')+'" onclick="'+fnG+'(\''+esc(k)+'\')">'+esc(k)+' ('+g[k].on+'/'+g[k].all+')</span>';}).join('')||'<span class="muted">No services on these routes.</span>';
+  return {types:types,svcs:svcs};}
+function selRoutes(){return SEL.map(function(i){return RS[i];});}
+function gType(t){G.types[t]=!G.types[t];selRoutes().forEach(function(R){if(!R.custom)apply(R);});render();}
+function gGroup(k){G.groups[k]=!G.groups[k];selRoutes().forEach(function(R){if(!R.custom)apply(R);});render();}
+function setCustom(i,on){var R=RS[i];R.custom=on;if(on)R.set=copySet(G);apply(R);render();}
+function rType(i,t){var R=RS[i];R.set.types[t]=!R.set.types[t];apply(R);render();}
+function rGroup(i,k){var R=RS[i];R.set.groups[k]=!R.set.groups[k];apply(R);render();}
+
+/* ---------- per route ---------- */
+function panel(key,ids,isStop,ri,si){return '<div class="panel'+(OPEN===key?' open':'')+'">'+(isStop?'<a onclick="useDefault('+ri+','+si+')">Use route default</a>':'')+
+  D.users.map(function(u){return '<label><input type="checkbox" '+(ids.indexOf(u.id)>=0?'checked':'')+' onchange="toggleCrew(\''+key+'\','+ri+','+(isStop?si:-1)+',\''+u.id+'\',this.checked)">'+esc(u.name)+'</label>';}).join('')+'</div>';}
+function stopCount(R){var n=0;R.stops.forEach(function(s){if(s.on&&s.services.some(function(v){return v.on;}))n++;});return n;}
+function tag(t){return t?'<span class="tag '+(t==='Commercial'?'c':'r')+'">'+esc(t)+'</span>':'';}
+function routeHtml(R){var i=R.i,n=stopCount(R);
+  var h='<div class="card rsec"><div class="rhead" onclick="toggleOpen('+i+')"><div><b>'+esc(R.name)+'</b><div class="muted">'+n+' of '+R.stops.length+' stops on - '+esc(names(R.drivers))+(R.custom?' - custom services':'')+'</div></div><span class="caret">'+(R.open?'&#9652;':'&#9662;')+'</span></div>';
+  if(!R.open)return h+'</div>';
+  h+='<div class="rbody"><label class="small">Assign this route to</label><button class="picker" onclick="togglePanel(\'R'+i+'\')"><span>'+(R.drivers.length?R.drivers.length+' selected':'Choose crew')+'</span><span>&#9662;</span></button><div class="names">'+esc(names(R.drivers))+'</div>'+panel('R'+i,R.drivers,false,i);
+  h+='<label class="chk"><input type="checkbox" '+(R.custom?'checked':'')+' onchange="setCustom('+i+',this.checked)"> Customize this route\'s services</label>';
+  if(R.custom){var c=chipsHtml(R.set,[R],'rType'+i+'_','rGroup'+i+'_');
+    c.types=c.types.replace(/rType\d+_\('/g,'rType('+i+',\'');c.svcs=c.svcs.replace(/rGroup\d+_\('/g,'rGroup('+i+',\'');
+    h+='<div class="custom"><label class="small">Property types on this route</label><div class="chips">'+c.types+'</div><label class="small" style="margin-top:12px">Services on this route</label><div class="chips">'+c.svcs+'</div></div>';}
+  h+=R.stops.map(function(s,si){var c=crew(R,s),def=same(c,R.drivers),key='S'+i+'_'+si;
+    return '<div class="stop'+(s.on?'':' off')+(s.held?' held':'')+'"><div class="stophead"><input type="checkbox" '+(s.on?'checked':'')+' onchange="RS['+i+'].stops['+si+'].on=this.checked;render()"><div><b>Stop '+s.stop+'</b> - '+esc(s.client)+tag(s.propertyType)+(s.held?'<span class="tag hold">HOLD</span>':'')+'<div class="muted">'+esc(s.address)+'</div>'+(s.held?'<div class="muted"><b>On hold for this truck</b>'+(s.heldSvc.filter(function(x){return !/inspection/i.test(x);}).length?' - '+esc(s.heldSvc.filter(function(x){return !/inspection/i.test(x);}).map(clean).join(', '))+' will not go out':'')+'. Unhold it in Route Defaults, Edit stop order.</div>':'')+'</div></div>'+
+    '<div class="svcs">'+s.services.map(function(v,j){return '<span class="svc'+(v.on?' on':'')+'" onclick="flip('+i+','+si+','+j+')">'+esc(clean(v.service))+'</span>';}).join('')+'</div>'+
+    '<div class="stopassign"><button class="picker sm" onclick="togglePanel(\''+key+'\')"><span>'+(def?'Route Default':'Custom')+'</span><span>&#9662;</span></button><div class="names">'+esc(names(c))+'</div>'+panel(key,c,true,i,si)+'</div></div>';}).join('');
+  return h+'</div></div>';}
+function flip(i,si,j){var s=RS[i].stops[si],v=s.services[j];v.on=!v.on;if(v.on)s.on=true;render();}
+function toggleOpen(i){RS[i].open=!RS[i].open;render();}
+function togglePanel(key){OPEN=OPEN===key?'':key;render();}
+function toggleCrew(key,ri,si,id,on){var R=RS[ri],list;if(si<0){list=R.drivers;}else{var s=R.stops[si];if(!s.drivers)s.drivers=R.drivers.slice();list=s.drivers;}
+  var at=list.indexOf(id);if(on&&at<0)list.push(id);if(!on&&at>=0)list.splice(at,1);
+  if(si>=0){var s2=R.stops[si];if(same(s2.drivers,R.drivers))s2.drivers=null;}render();}
+function useDefault(ri,si){RS[ri].stops[si].drivers=null;OPEN='';render();}
+
+/* ---------- render ---------- */
+function render(){renderRoutes();var list=selRoutes(),any=list.length>0;
+  ['setBox','sendBox','goBar'].forEach(function(id){document.getElementById(id).style.display=any?'block':'none';});
+  if(any){var c=chipsHtml(G,list.filter(function(R){return !R.custom;}).length?list.filter(function(R){return !R.custom;}):list,'gType','gGroup');
+    document.getElementById('gTypes').innerHTML=c.types;document.getElementById('gSvcs').innerHTML=c.svcs;}
+  document.getElementById('routeList').innerHTML=list.map(routeHtml).join('');
+  renderSend();}
+function whenText(){if(!W.date||!W.time)return 'a time';var p=W.date.split('-'),h=W.time.split(':'),d=new Date(+p[0],+p[1]-1,+p[2],+h[0],+h[1]);
+  return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});}
+function renderSend(){var list=selRoutes();
+  document.getElementById('whenSeg').innerHTML=[['now','Dispatch now'],['later','Schedule for later']].map(function(f){return '<span class="'+(W.mode===f[0]?'on':'')+'" onclick="W.mode=\''+f[0]+'\';renderSend()">'+f[1]+'</span>';}).join('');
+  document.getElementById('whenPick').style.display=W.mode==='later'?'flex':'none';
+  var wd=document.getElementById('wDate'),wt=document.getElementById('wTime');if(wd.value!==W.date)wd.value=W.date;if(wt.value!==W.time)wt.value=W.time;
+  document.getElementById('whenNote').textContent=W.mode==='later'?'Visits go into Jobber right away, set for this time. They show on the crew schedule now, and you can cancel them under Scheduled dispatches until then.':'Visits start right now.';
+  var st=0,rn=0;list.forEach(function(R){var n=stopCount(R);st+=n;if(n)rn++;});
+  var what=rn===1?list.filter(function(R){return stopCount(R);})[0].name:rn+' routes',sl=st+' stop'+(st===1?'':'s');
+  var b=document.getElementById('go');b.textContent=W.mode==='later'?'Schedule '+what+' for '+whenText()+' ('+sl+')':'Dispatch '+what+' ('+sl+')';b.disabled=!st;}
+
+/* ---------- dispatch ---------- */
+function itemsOf(R){var items=[],missing=false;R.stops.forEach(function(s){if(!s.on)return;var c=crew(R,s);s.services.forEach(function(v){if(!v.on)return;if(!c.length)missing=true;items.push({jobId:v.jobId,assigneeIds:c.slice()});});});return{items:items,missing:missing};}
+function dispatchAll(only){hide();var w=who();
+  if(!w.value){show('Choose your name at the top first.','err','msgRoute');return;}
+  var later=W.mode==='later';
+  if(later){if(!W.date||!W.time){show('Pick a date and a time first.','err','msgRoute');return;}
+    var p=W.date.split('-'),h=W.time.split(':'),at=new Date(+p[0],+p[1]-1,+p[2],+h[0],+h[1]);
+    if(at.getTime()<Date.now()-600000){show('That time has already passed. Pick a later time, or choose Dispatch now.','err','msgRoute');return;}}
+  var jobs=[],noCrew=[];selRoutes().forEach(function(R){if(only&&only.indexOf(R.name)<0)return;var x=itemsOf(R);if(!x.items.length)return;if(x.missing)noCrew.push(R.name);jobs.push({R:R,items:x.items});});
+  if(noCrew.length){show('Choose who these routes go to (or set a crew on each stop) first: '+esc(noCrew.join(', ')),'err','msgRoute');return;}
+  if(!jobs.length){show('Nothing selected to send.','err','msgRoute');return;}
+  var b=document.getElementById('go'),label=b.textContent;b.disabled=true;
+  var results=[],k=0,dn=w.options[w.selectedIndex].text;
+  function next(){if(k>=jobs.length){b.disabled=false;b.textContent=label;report(results,later);refreshStorm();return;}
+    var j=jobs[k++];b.textContent='Creating visits in Jobber ('+k+' of '+jobs.length+': '+j.R.name+')... do not close';
+    var req={route:j.R.name,dispatcher:dn,confirmed:!!only,items:j.items};if(later)req.startAt=W.date+'T'+W.time;
+    api('start',req).then(function(r){results.push({name:j.R.name,r:r});next();}).catch(function(e){results.push({name:j.R.name,err:e.message});next();});}
+  next();}
+function report(results,later){var ok=[],ask=[],bad=[];
+  results.forEach(function(x){if(x.err)bad.push('<b>'+esc(x.name)+'</b>: '+esc(x.err));else if(x.r.needsConfirm)ask.push(x);else ok.push(x);});
+  var t='';
+  if(ok.length)t+=ok.map(function(x){var r=x.r;return '<b>'+esc(x.name)+(r.scheduled?' scheduled for '+esc(r.scheduled):' dispatched')+'.</b> '+r.created+' of '+r.expected+' visits are in Jobber.'+(r.errors.length?'<br>Problems:<br>'+r.errors.map(esc).join('<br>'):'');}).join('<br><br>');
+  if(bad.length)t+=(t?'<br><br>':'')+'<b>Failed:</b><br>'+bad.join('<br>');
+  if(ask.length)t+=(t?'<br><br>':'')+ask.map(function(x){return esc(x.r.message);}).join('<br>')+'<button onclick=\'dispatchAll('+JSON.stringify(ask.map(function(x){return x.name;})).replace(/'/g,'&#39;')+')\'>Yes, '+(later?'schedule':'dispatch')+' '+(ask.length===1?'it':'these '+ask.length)+' again</button>';
+  if(ok.length&&ok.some(function(x){return x.r.scheduled;}))t+='<br><br><span class="muted">To undo a scheduled route, use Cancel under Scheduled dispatches.</span>';
+  var warn=bad.length||ask.length||ok.some(function(x){return x.r.errors.length;});show(t,bad.length&&!ok.length?'err':(warn?'warn':'ok'),'msgRoute');}
+
+/* ---------- storm ---------- */
+function endStorm(confirm){hide();var w=who();
+  if(!w.value){show('Choose your name at the top first.','err','msgStorm');return;}
+  var b=document.getElementById('endBtn');b.disabled=true;b.textContent=confirm?'Removing skipped visits...':'Checking...';
+  api('endStorm',{dispatcher:w.options[w.selectedIndex].text,confirm:confirm}).then(function(r){b.disabled=false;b.textContent='End storm - remove skipped visits';
+    if(r.preview){if(!r.openRuns){show('No open dispatches. Nothing to clean up.'+fut(r),'ok','msgStorm');return;}
+      show('<b>End this storm?</b><br>'+r.completed+' completed visits stay. '+r.skipped+' visits nobody completed will be deleted from Jobber:<br><span class="muted">'+r.list.map(esc).join('<br>')+'</span>'+fut(r)+dbl(r)+'<button onclick="endStorm(true)">Yes, end storm</button>','warn','msgStorm');return;}
+    show('<b>Storm closed.</b> Removed '+r.deleted+' skipped visit(s).'+fut(r)+dbl(r)+(r.failed.length?'<br>Could not remove:<br>'+r.failed.map(esc).join('<br>'):''),r.failed.length?'warn':'ok','msgStorm');refreshStorm();
+  }).catch(function(e){b.disabled=false;b.textContent='End storm - remove skipped visits';show('Failed: '+esc(e.message),'err','msgStorm');});}
+function dbl(r){return r.doubles&&r.doubles.length?'<br><br><b>Check before invoicing - completed by two trucks:</b><br>'+r.doubles.map(esc).join('<br>')+'<br><span class="muted">Delete the extra visit in Jobber so the customer is billed once. Also listed on the Double Completions tab.</span>':'';}
+function fut(r){return r.futureRuns?'<br><br>'+r.futureRuns+' scheduled dispatch(es) for later are left alone.':'';}
+function stormInfo(){var o=D.openStorm;document.getElementById('stormInfo').textContent=o.openRuns?o.openRuns+' route dispatch(es) are still open from this storm.':'No open dispatches.';
+  var sc=o.scheduled||[];document.getElementById('schedCard').style.display=(sc.length||document.getElementById('msgSched').style.display==='block')?'block':'none';
+  document.getElementById('schedList').innerHTML=sc.map(function(x){var c=CX===x.row;
+    return '<div class="sched"><div><b>'+esc(x.route)+'</b><div class="muted">'+esc(x.when)+' - '+x.visits+' visit'+(x.visits===1?'':'s')+' - by '+esc(x.by)+'</div></div><div style="display:flex;gap:8px">'+
+    (c?'<button onclick="CX=null;stormInfo()">Keep</button><button class="danger" id="cx'+x.row+'" onclick="cancelSched('+x.row+')">Yes, cancel it</button>':'<button onclick="CX='+x.row+';stormInfo()">Cancel</button>')+'</div></div>';}).join('')||'<div class="muted">Nothing scheduled.</div>';}
+function cancelSched(row){hide();var w=who();
+  if(!w.value){show('Choose your name at the top first.','err','msgSched');return;}
+  var b=document.getElementById('cx'+row);if(b){b.disabled=true;b.textContent='Removing visits...';}
+  api('cancelScheduled',{row:row,dispatcher:w.options[w.selectedIndex].text}).then(function(r){CX=null;
+    var t='<b>Cancelled '+esc(r.route)+' for '+esc(r.when)+'.</b> Removed '+r.deleted+' visit(s) from Jobber.'+(r.kept?' '+r.kept+' already completed visit(s) were kept.':'');
+    if(r.failed.length)t+='<br>Could not remove (still scheduled, try Cancel again):<br>'+r.failed.map(esc).join('<br>');
+    show(t,r.failed.length?'warn':'ok','msgSched');refreshStorm();
+  }).catch(function(e){CX=null;stormInfo();show('Cancel failed: '+esc(e.message),'err','msgSched');});}
+/* ---------- edit stop order (saves to Job Setup) ---------- */
+var ORD=null,ODRAG=null;
+function okey(c,a){return String(c||'').replace(/\s+/g,' ').trim().toLowerCase()+'|'+String(a||'').replace(/\s+/g,' ').trim().toLowerCase();}
+function openOrder(flash){hide();document.getElementById('defs').style.display='none';var v=document.getElementById('ordView');v.style.display='block';
+  v.innerHTML='<div class="card">Loading routes...</div>';ORD={open:true,trucks:[],lists:{},orig:{},heldOrig:{},flash:flash||''};
+  Promise.all([D?Promise.resolve(D):api('init',{}),api('routeOrder',{op:'trucks'}).catch(function(){return {trucks:[]};})]).then(function(x){D=x[0];
+    var names=[];(x[1].trucks||[]).forEach(function(n){if(names.indexOf(n)<0)names.push(n);});D.routes.forEach(function(r){if(names.indexOf(r.name)<0)names.push(r.name);});
+    ORD.trucks=names;names.forEach(function(n){ORD.lists[n]=[];});
+    D.routes.forEach(function(r){ORD.lists[r.name]=r.stops.map(function(st){return {key:okey(st.client,st.address),client:st.client,address:st.address,held:!!st.held,svc:st.services.map(function(v){return v.service;}).concat(st.heldServices||[]).filter(function(v){return !/inspection/i.test(v);}).join(', ')};});});
+    names.forEach(function(n){ORD.lists[n].forEach(function(o){if(o.held)ORD.heldOrig[n+'##'+o.key]=true;});});
+    names.forEach(function(n){ORD.orig[n]=ORD.lists[n].map(function(o){return o.key;}).join('\n');});
+    renderOrder();}).catch(function(e){v.innerHTML='<div class="card">Could not load routes: '+esc(e.message)+'</div>';});}
+function closeOrder(){if(ORD&&ORD.open&&(ordChanged().length||holdDiff().length)&&!confirm('You have unsaved changes. Leave without saving?'))return false;
+  if(ORD)ORD.open=false;document.getElementById('ordView').style.display='none';if(VIEW==='defaults')document.getElementById('defs').style.display='block';return true;}
+function ordChanged(){if(!ORD)return [];return ORD.trucks.filter(function(n){return ORD.lists[n].map(function(o){return o.key;}).join('\n')!==ORD.orig[n];});}
+function renderOrder(){var ch=ordChanged().slice(),w='';holdDiff().forEach(function(x){if(ch.indexOf(x.truck)<0&&ORD.lists[x.truck])ch.push(x.truck);});try{w=localStorage.getItem('dispatcher')||'';}catch(e){}
+  var opts=function(cur){return '<option value="">Move to...</option>'+ORD.trucks.filter(function(n){return n!==cur;}).map(function(n){return '<option>'+esc(n)+'</option>';}).join('');};
+  var h='<div class="card"><h2>Edit stop order</h2><div class="info">Drag a stop to a new spot (on a phone, use the arrows), or use <b>Move to</b> to put it on another truck. It goes to the end of that truck; then move it where you want it.<br><br>Click <b>SAVE CHANGES</b> at the bottom when you are done. Nothing is saved until you do. The new order is used the next time each route is dispatched; routes already sent for this storm keep their order.<br><br><b>HOLD</b> keeps a stop in its place but leaves it off the next dispatch of that truck (it still shows greyed, and can still go out for inspection). <b>UNHOLD</b> puts it back.</div>'+
+    '<div class="links" style="margin:0"><a onclick="closeOrder()">Back to Route Defaults</a></div></div>';
+  ORD.trucks.forEach(function(n,t){var L=ORD.lists[n],chg=ch.indexOf(n)>=0;
+    h+='<div class="card"><h2>'+esc(n)+' <span class="muted">'+L.length+' stop'+(L.length===1?'':'s')+'</span>'+(chg?'<span class="ordChg">changed</span>':'')+'</h2><div class="ordList" data-t="'+t+'" ondragover="oOver(event,this)" ondragleave="this.classList.remove(\'over\')" ondrop="oDrop(event,'+t+',-1)">'+
+      (L.length?L.map(function(o,i){return '<div class="ordRow'+(o.held?' held':'')+'" draggable="true" ondragstart="oStart(event,'+t+','+i+')" ondragend="oEnd()" ondragover="oOver(event,this)" ondragleave="this.classList.remove(\'over\')" ondrop="oDrop(event,'+t+','+i+')">'+
+        '<span class="ordGrip">&#8942;&#8942;</span><span class="ordNum">'+(i+1)+'</span><div class="ordTxt"><b>'+esc(o.client)+'</b>'+(o.held?'<span class="tag hold">HOLD</span>':'')+'<span class="muted">'+esc(o.address)+(o.svc?' - '+esc(o.svc):'')+'</span></div>'+
+        '<div class="ordBtns"><button title="Move up" onclick="oMove('+t+','+i+',-1)"'+(i?'':' disabled')+'>&#9650;</button><button title="Move down" onclick="oMove('+t+','+i+',1)"'+(i<L.length-1?'':' disabled')+'>&#9660;</button>'+
+        '<button class="hbtn'+(o.held?' un':'')+'" title="'+(o.held?'Put this stop back on the route':'Leave this stop off the next dispatch')+'" onclick="oHold('+t+','+i+')">'+(o.held?'UNHOLD':'HOLD')+'</button><select onchange="oTruck('+t+','+i+',this.value)">'+opts(n)+'</select></div></div>';}).join(''):'<div class="ordEmpty">No stops. Drag a stop here or use Move to on another truck.</div>')+'</div></div>';});
+  h+='<div class="gobar"><div class="ordBar"><select id="ordWho"><option value="">Your name</option>'+D.users.map(function(u){return '<option value="'+u.id+'"'+(u.id===w?' selected':'')+'>'+esc(u.name)+'</option>';}).join('')+'</select>'+
+    '<button onclick="saveOrder()"'+(ch.length?'':' disabled')+'>SAVE CHANGES'+(ch.length?' ('+ch.length+' truck'+(ch.length===1?'':'s')+')':'')+'</button>'+
+    '<button class="secondary" onclick="undoOrder()"'+(ch.length?'':' disabled')+'>Undo changes</button></div><div id="msgOrd" class="msg"></div></div>';
+  var y=window.scrollY;document.getElementById('ordView').innerHTML=h;window.scrollTo(0,y);if(ORD.flash){show(ORD.flash,'ok','msgOrd');ORD.flash='';}}
+function oMove(t,i,d){var L=ORD.lists[ORD.trucks[t]],j=i+d;if(j<0||j>=L.length)return;var x=L[i];L[i]=L[j];L[j]=x;renderOrder();}
+function oTruck(t,i,to){if(!to)return;var o=ORD.lists[ORD.trucks[t]].splice(i,1)[0];var T=ORD.lists[to];
+  if(T.some(function(x){return x.key===o.key;})){alert(o.client+' is already on '+to+'.');ORD.lists[ORD.trucks[t]].splice(i,0,o);renderOrder();return;}
+  o.held=false;T.push(o);renderOrder();}
+function oStart(e,t,i){ODRAG={t:t,i:i};try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',t+':'+i);}catch(x){}e.currentTarget.classList.add('drag');}
+function oEnd(){ODRAG=null;[].forEach.call(document.querySelectorAll('.over,.drag'),function(el){el.classList.remove('over');el.classList.remove('drag');});}
+function oOver(e,el){if(!ODRAG)return;e.preventDefault();e.stopPropagation();el.classList.add('over');}
+function oDrop(e,t,i){if(!ODRAG)return;e.preventDefault();e.stopPropagation();var from=ORD.lists[ORD.trucks[ODRAG.t]],to=ORD.lists[ORD.trucks[t]],o=from[ODRAG.i];
+  if(ODRAG.t!==t&&to.some(function(x){return x.key===o.key;})){alert(o.client+' is already on '+ORD.trucks[t]+'.');oEnd();return;}
+  from.splice(ODRAG.i,1);if(ODRAG.t!==t)o.held=false;if(ODRAG.t===t&&i>ODRAG.i)i--;if(i<0||i>to.length)to.push(o);else to.splice(i,0,o);oEnd();renderOrder();}
+var HOLDQ=null;
+function holdDiff(){var out=[];if(!ORD||!ORD.heldOrig)return out;
+  ORD.trucks.forEach(function(n){ORD.lists[n].forEach(function(o){var was=!!ORD.heldOrig[n+'##'+o.key];if(!!o.held!==was)out.push({truck:n,key:o.key,hold:!!o.held});});});
+  Object.keys(ORD.heldOrig).forEach(function(k){var p=k.split('##'),n=p[0],key=p[1];if(!(ORD.lists[n]||[]).some(function(o){return o.key===key;}))out.push({truck:n,key:key,hold:false,moved:true});});
+  return out;}
+function oHold(t,i){var n=ORD.trucks[t],o=ORD.lists[n][i];
+  var hold=!o.held,others=ORD.trucks.filter(function(m){return m!==n&&ORD.lists[m].some(function(x){return x.key===o.key&&(hold?!x.held:x.held);});});
+  HOLDQ={key:o.key,truck:n,hold:hold};
+  var h='<div class="hdBox"><h2>'+(hold?'Hold ':'Unhold ')+esc(o.client)+'</h2><div class="info">'+(hold?'This stop keeps its place on <b>'+esc(n)+'</b> but will not go out with that truck\'s next dispatch (inspection still can). It shows greyed until someone clicks UNHOLD.':'This puts the stop back on <b>'+esc(n)+'</b> for its next dispatch.')+
+    '<br><br>Nothing is saved until you click <b>SAVE CHANGES</b> at the bottom of the page.</div>'+
+    (others.length?'<label class="small" style="margin-top:14px">'+(hold?'Also hold it on these trucks?':'Also unhold it on these trucks?')+'</label>'+others.map(function(m){return '<label class="chk"><input type="checkbox" class="hdT" value="'+esc(m)+'"> '+esc(m)+'</label>';}).join(''):'<div class="muted" style="margin-top:12px">This stop is not '+(hold?'':'held ')+'on any other truck.</div>')+
+    '<div class="hdBtns"><button onclick="holdGo()">'+(hold?'Hold':'Unhold')+'</button><button class="secondary" onclick="holdClose()">Cancel</button></div></div>';
+  var d=document.getElementById('holdDlg');if(!d){d=document.createElement('div');d.id='holdDlg';d.onclick=function(e){if(e.target===d)holdClose();};document.body.appendChild(d);}
+  d.innerHTML=h;d.style.display='block';d.style.height=Math.max(document.documentElement.scrollHeight,document.body.scrollHeight)+'px';
+  var row=(document.querySelectorAll('.ordList')[t]||{children:[]}).children[i],bx=d.firstChild,y=row?row.getBoundingClientRect().top+window.pageYOffset:window.pageYOffset+40;
+  bx.style.top=Math.max(10,y-40)+'px';try{bx.scrollIntoView({block:'nearest',behavior:'smooth'});}catch(e){}}
+function holdClose(){var d=document.getElementById('holdDlg');if(d)d.style.display='none';HOLDQ=null;}
+function holdGo(){if(!HOLDQ)return;var q=HOLDQ,trucks=[q.truck];
+  [].forEach.call(document.querySelectorAll('.hdT'),function(c){if(c.checked)trucks.push(c.value);});
+  trucks.forEach(function(n){(ORD.lists[n]||[]).forEach(function(o){if(o.key===q.key)o.held=q.hold;});});
+  holdClose();renderOrder();var m=document.getElementById('msgOrd');if(m){m.className='msg warn';m.innerHTML=(q.hold?'Marked HOLD on ':'Marked UNHOLD on ')+esc(trucks.join(', '))+'. Click SAVE CHANGES to save it.';m.style.display='block';}}
+function undoOrder(){if(!confirm('Undo all unsaved changes?'))return;ORD.open=false;openOrder();}
+function saveOrder(){var ws=document.getElementById('ordWho'),ch=ordChanged(),hd=holdDiff();if(!ch.length&&!hd.length)return;
+  if(!ws.value){show('Pick your name first.','err','msgOrd');ws.focus();return;}
+  try{localStorage.setItem('dispatcher',ws.value);}catch(e){}
+  var name=ws.options[ws.selectedIndex].text,btns=document.querySelectorAll('.ordBar button');[].forEach.call(btns,function(b){b.disabled=true;});
+  show('Saving to Job Setup...','ok','msgOrd');
+  var nh=hd.filter(function(x){return x.hold;}).length,nu=hd.filter(function(x){return !x.hold&&!x.moved;}).length;
+  api('routeOrder',{op:'save',dispatcher:name,routes:ch.map(function(n){return {route:n,keys:ORD.lists[n].map(function(o){return o.key;})};}),
+    holds:hd.map(function(x){return {stopKey:x.key,trucks:[x.truck],hold:x.hold};})}).then(function(r){
+    ORD.open=false;D=null;RD=null;var parts=[];
+    if(ch.length)parts.push(ch.length+' truck'+(ch.length===1?'':'s')+' reordered');
+    if(r.moved&&r.moved.length)parts.push(r.moved.length+' stop'+(r.moved.length===1?'':'s')+' moved to another truck');
+    if(nh)parts.push(nh+' stop'+(nh===1?'':'s')+' put on hold');
+    if(nu)parts.push(nu+' stop'+(nu===1?'':'s')+' taken off hold');
+    openOrder('Saved: '+parts.join(', ')+'. Changes are used the next time each route is dispatched.');
+  }).catch(function(e){[].forEach.call(btns,function(b){b.disabled=false;});show('Save failed: '+esc(e.message),'err','msgOrd');});}
+/* ---------- route defaults (view only) ---------- */
+var VIEW='dispatch',RD=null,RDOPEN={},RDQ='',RDF={route:'',types:{},groups:{}};
+function toggleDefaults(){hide();if(ORD&&ORD.open){if(!closeOrder())return;}VIEW=VIEW==='dispatch'?'defaults':'dispatch';
+  var b=document.getElementById('defBtn');b.textContent=VIEW==='defaults'?'Back to dispatch':'Route Defaults';b.className=VIEW==='defaults'?'on':'';
+  document.body.className=VIEW==='defaults'?'defs':'';document.getElementById('refBtn').style.display=VIEW==='defaults'?'none':'';
+  if(VIEW==='dispatch'){document.getElementById('defs').style.display='none';if(D){document.getElementById('app').style.display='block';}else load();return;}
+  document.getElementById('app').style.display='none';document.getElementById('defs').style.display='block';
+  if(RD)renderDefaults();else loadDefaults();}
+function refreshView(){if(VIEW==='defaults')loadDefaults();else load();}
+function loadDefaults(){document.getElementById('dList').innerHTML='<div class="card">Loading routes...</div>';
+  api('routeDefaults',{}).then(function(d){RD=d;document.getElementById('dUpdated').textContent='Updated '+d.updated;
+    RDF={route:'',types:{Commercial:true,Residential:true},groups:{}};
+    d.routes.forEach(function(R){R.stops.forEach(function(st){st.services.forEach(function(v){if(String(v.service||'').trim())RDF.groups[grp(v.service)]=true;});});});
+    document.getElementById('dRoute').innerHTML='<option value="">All routes</option>'+d.routes.map(function(R){return '<option value="'+esc(R.name)+'">'+esc(R.name)+'</option>';}).join('');
+    renderDefaults();})
+  .catch(function(e){document.getElementById('dList').innerHTML='';show('Could not load route defaults: '+esc(e.message),'err');});}
+function clearDefFilters(){if(!RD)return;RDQ='';RDF.route='';RDF.types={Commercial:true,Residential:true};
+  Object.keys(RDF.groups).forEach(function(k){RDF.groups[k]=true;});
+  document.getElementById('dSearch').value='';document.getElementById('dRoute').value='';renderDefaults();}
+function openAllDefs(on){RD.routes.forEach(function(R,i){RDOPEN[i]=on;});renderDefaults();}
+function toggleDef(i){RDOPEN[i]=!RDOPEN[i];renderDefaults();}
+function defMatch(s,q){if(q&&(s.client+' '+s.address).toLowerCase().indexOf(q)<0)return false;
+  if(s.propertyType&&!RDF.types[s.propertyType])return false;
+  return s.services.some(function(v){return String(v.service||'').trim()&&RDF.groups[grp(v.service)];});}
+function dType(t){RDF.types[t]=!RDF.types[t];renderDefaults();}
+function dGroup(k){RDF.groups[k]=!RDF.groups[k];renderDefaults();}
+function defFilterOn(){return !!(RDQ.trim()||RDF.route||!RDF.types.Commercial||!RDF.types.Residential||Object.keys(RDF.groups).some(function(k){return !RDF.groups[k];}));}
+function renderDefFilters(){
+  document.getElementById('dTypes').innerHTML=TYPES.map(function(t){return '<span class="svc'+(RDF.types[t]?' on':'')+'" onclick="dType(\''+t+'\')">'+t+'</span>';}).join('');
+  document.getElementById('dSvcs').innerHTML=Object.keys(RDF.groups).sort(byOrder).map(function(k){return '<span class="svc'+(RDF.groups[k]?' on':'')+'" onclick="dGroup(\''+esc(k)+'\')">'+esc(k)+'</span>';}).join('');}
+function renderDefaults(){if(!RD)return;var q=RDQ.trim().toLowerCase(),f=defFilterOn();renderDefFilters();
+  var h=RD.routes.map(function(R,i){if(RDF.route&&R.name!==RDF.route)return '';var stops=R.stops.filter(function(s){return defMatch(s,q);});if(f&&!stops.length)return '';
+    var open=(q||RDF.route)?true:!!RDOPEN[i],nc=0,nr=0;R.stops.forEach(function(s){if(s.propertyType==='Commercial')nc++;else if(s.propertyType==='Residential')nr++;});
+    var sub=(R.unassigned?'On hold or not assigned yet':'Crew: '+(R.crew||'none set'))+' - '+R.stops.length+' '+(R.unassigned?'propert'+(R.stops.length===1?'y':'ies'):'stop'+(R.stops.length===1?'':'s'))+(nc?' - '+nc+' commercial':'')+(nr?' - '+nr+' residential':'');
+    var c='<div class="card rsec"><div class="rhead" onclick="toggleDef('+i+')"><div><b>'+esc(R.name)+'</b><div class="muted">'+esc(sub)+'</div></div><span class="caret">'+(open?'&#9652;':'&#9662;')+'</span></div>';
+    if(!open)return c+'</div>';
+    return c+'<div class="rbody">'+stops.map(function(s){
+      return '<div class="dstop"><b>'+(s.stop?'Stop '+s.stop+' - ':'')+esc(s.client)+'</b>'+tag(s.propertyType)+'<div class="muted">'+esc(s.address)+'</div>'+
+      '<div class="svcs">'+(s.services.some(function(v){return !String(v.service||'').trim();})?'<span class="pill hold">Snow service on hold</span> ':'')+s.services.filter(function(v){return String(v.service||'').trim()&&RDF.groups[grp(v.service)];}).slice().sort(function(a,b){return byOrder(grp(a.service),grp(b.service));}).map(function(v){return '<span class="pill'+(v.active?'':' off')+'">'+esc(clean(v.service))+'</span>';}).join(' ')+'</div>'+
+      (s.notes?'<div class="note">'+esc(s.notes)+'</div>':'')+'</div>';}).join('')+'</div></div>';}).join('');
+  document.getElementById('dList').innerHTML=h||'<div class="card muted">Nothing matches these filters.</div>';}
+function refreshStorm(){api('init',{}).then(function(d){D.openStorm=d.openStorm;
+  d.routes.forEach(function(r){D.routes.forEach(function(o){if(o.name===r.name)o.lastRun=r.lastRun;});});
+  renderRoutes();stormInfo();}).catch(function(){});}
+function gate(why,msg){var g=document.getElementById('gate');document.getElementById('wrapMain').style.display='none';g.style.display='block';
+  g.innerHTML=why==='signin'?'<h2>Sign in first</h2><p>Sign in on <a href="/">Morabito Crew</a> first, then come back to Snow Dispatch.</p>'
+    :'<h2>Snow Dispatch is office only</h2><p>'+esc(msg||'Your account does not have access to this page.')+'</p><p><a href="/">Back to Morabito Crew</a></p>';}
+SB.auth.getSession().then(function(r){var ses=r&&r.data&&r.data.session;if(!ses){gate('signin');return;}
+  var em=String(ses.user&&ses.user.email||'').toLowerCase();
+  SB.from('portal_tiles').select('only_for').eq('tile','Snow Dispatch').limit(1).then(function(q){
+    var row=q&&q.data&&q.data[0],list=((row&&row.only_for)||[]).map(function(e){return String(e).toLowerCase();});
+    if(!row||list.indexOf(em)<0){gate('denied');return;}
+    document.getElementById('wrapMain').style.display='';load();});
+}).catch(function(){gate('signin');});
+</script></body></html>
