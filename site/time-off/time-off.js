@@ -313,7 +313,7 @@
       var set = p.balance_as_of != null;
       var summary = document.createElement("summary");
       summary.innerHTML =
-        '<span class="p-name">' + esc(p.employee) + '<span class="p-crew">' + esc(cap(p.crew)) + "</span></span>" +
+        '<span class="p-name">' + esc(p.employee) + '<span class="p-crew">' + esc(cap(p.crew)) + (p.active === false ? " - Inactive" : "") + "</span></span>" +
         (p.self_managed ? '<span class="p-nums"><span class="p-none">No PTO bank</span></span>'
           : !p.set_up || !set ? '<span class="p-nums"><span class="p-none">Not set up</span></span>'
           : '<span class="p-nums"><span class="p-num v"><b>' + num(p.vacation_available) + '</b>vac</span>' +
@@ -375,8 +375,10 @@
     }
     function draw() {
       var box = $("balList"), c = $("bCrew").value, f = $("bFind").value.trim().toLowerCase();
+      var inc = $("bInactive").checked;
+      $("bInactiveWrap").hidden = !list.some(function (p) { return p.active === false; });
       var shown = list.filter(function (p) {
-        return (!c || p.crew === c) && (!f || p.employee.toLowerCase().indexOf(f) >= 0);
+        return (inc || p.active !== false) && (!c || p.crew === c) && (!f || p.employee.toLowerCase().indexOf(f) >= 0);
       });
       box.innerHTML = "";
       if (!shown.length) { box.innerHTML = '<p class="empty">' + (list.length ? "No one matches." : "No one on your crew yet.") + "</p>"; return; }
@@ -409,6 +411,7 @@
         }
         $("bCrew").addEventListener("change", draw);
         $("bFind").addEventListener("input", draw);
+        $("bInactive").addEventListener("change", draw);
       }
       fetch();
     }

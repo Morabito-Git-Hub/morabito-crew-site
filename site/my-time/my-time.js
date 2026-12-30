@@ -11,7 +11,7 @@
   var STATUS = { current: "This week", in_review: "Waiting on review", final: "Final" };
   var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  var people = [];
+  var people = [], everyone = [];
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -105,6 +105,27 @@
   $("officeTel").textContent = office;
   $("officeTel").href = digits.length >= 7 ? "tel:" + digits : "#";
   $("person").addEventListener("change", function () { load(this.value); });
+  // People no longer on the crew keep their history; they're listed only when Show inactive is ticked.
+  function fillPeople(first) {
+    var keep = $("person").value;
+    people = everyone.filter(function (p) { return $("showInactive").checked || p.active !== false; });
+    var me = people.filter(function (p) { return p.is_me; })[0];
+    if (people.length > 1 || (people.length === 1 && !me)) {
+      var crewName = { lawn: "Lawn", tree: "Tree", office: "Office" };
+      $("person").innerHTML = people.map(function (p) {
+        var label = p.is_me ? p.name + " (me)" : p.name + (p.crew ? " - " + (crewName[p.crew] || p.crew) : "") +
+          (p.active === false ? " (inactive)" : "");
+        return '<option value="' + esc(p.member_id) + '">' + esc(label) + "</option>";
+      }).join("");
+      $("pickWrap").hidden = false;
+      var still = people.some(function (p) { return p.member_id === keep; });
+      if (still) { $("person").value = keep; if (first) load(keep); }
+      else load(people[0].member_id);
+    } else if (first) {
+      load(null);
+    }
+  }
+  $("showInactive").addEventListener("change", function () { fillPeople(false); });
 
   sb.auth.getSession().then(function (r) {
     if (!(r && r.data && r.data.session)) {
@@ -112,19 +133,10 @@
       return;
     }
     sb.rpc("timesheet_people").then(function (res) {
-      people = (res && res.data) || [];
-      var me = people.filter(function (p) { return p.is_me; })[0];
-      if (people.length > 1 || (people.length === 1 && !me)) {
-        var crewName = { lawn: "Lawn", tree: "Tree", office: "Office" };
-        $("person").innerHTML = people.map(function (p) {
-          var label = p.is_me ? p.name + " (me)" : p.name + (p.crew ? " - " + (crewName[p.crew] || p.crew) : "");
-          return '<option value="' + esc(p.member_id) + '">' + esc(label) + "</option>";
-        }).join("");
-        $("pickWrap").hidden = false;
-        load(people[0].member_id);
-      } else {
-        load(null);
-      }
+      everyone = (res && res.data) || [];
+      var hasInactive = everyone.some(function (p) { return p.active === false; });
+      $("inactiveWrap").hidden = !hasInactive;
+      fillPeople(true);
     }, function () { load(null); });
   });
 })();

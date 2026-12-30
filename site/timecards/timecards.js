@@ -15,10 +15,15 @@
   var NO_REVIEW = { "f73d9d25-19d2-4abf-b319-8ec97cdaa2ae": "Abby Larsen" };
   var DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   var COLLAPSE_KEY = "tc-collapsed-v1";
+  var INACTIVE_KEY = "tc-show-inactive-v1";
   var week = null, data = null, people = [], sources = null, editing = null, seq = 0;
   var selecting = {}; // member_id -> { date: true }
   var collapsed = {};
   try { collapsed = JSON.parse(localStorage.getItem(COLLAPSE_KEY)) || {}; } catch (e) { collapsed = {}; }
+  // People no longer on the crew (crew_members.active = false) keep their history but are hidden
+  // unless "Show inactive" is ticked. Their unreviewed flags still count toward approval.
+  var showInactive = false;
+  try { showInactive = localStorage.getItem(INACTIVE_KEY) === "1"; } catch (e) {}
 
   // ---------- Helpers ----------
   function esc(s) {
@@ -101,7 +106,7 @@
     var map = {};
     people = [];
     (data.days || []).forEach(function (r) {
-      if (!map[r.member_id]) { map[r.member_id] = { id: r.member_id, name: r.name, days: [] }; people.push(map[r.member_id]); }
+      if (!map[r.member_id]) { map[r.member_id] = { id: r.member_id, name: r.name, inactive: r.active === false, days: [] }; people.push(map[r.member_id]); }
       map[r.member_id].days.push(r);
     });
     people.forEach(function (p) {
@@ -115,7 +120,10 @@
       p.review = p.days.filter(toReview).length;
       p.anyFlag = p.days.some(flagged);
     });
-    people.sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    people.sort(function (a, b) {
+      if (a.inactive !== b.inactive) return a.inactive ? 1 : -1;
+      return a.name < b.name ? -1 : 1;
+    });
   }
 
   // ---------- Draw ----------
@@ -158,7 +166,16 @@
     $("approveHint").hidden = approved || n === 0;
     $("approveHint").textContent = n ? "Mark all " + n + " flagged " + (n === 1 ? "day" : "days") + " reviewed to approve this week." : "";
 
-    var list = only ? people.filter(function (p) { return p.anyFlag; }) : people;
+    var inactive = people.filter(function (p) { return p.inactive; });
+    $("inactiveWrap").hidden = !inactive.length;
+    $("showInactive").checked = showInactive;
+    var hiddenReview = showInactive ? 0 : inactive.reduce(function (s, p) { return s + p.review; }, 0);
+    $("inactiveNote").hidden = !hiddenReview;
+    $("inactiveNote").textContent = hiddenReview
+      ? hiddenReview + (hiddenReview === 1 ? " flagged day belongs" : " flagged days belong") + " to someone inactive. Tick Show inactive to see them."
+      : "";
+    var list = people.filter(function (p) { return showInactive || !p.inactive; });
+    if (only) list = list.filter(function (p) { return p.anyFlag; });
     var h = "";
     list.forEach(function (p) {
       var isCol = !!collapsed[p.id], sel = selecting[p.id];
@@ -169,6 +186,7 @@
           '<button type="button" class="tc-col" data-col="' + esc(p.id) + '" aria-expanded="' + (!isCol) + '">' +
             '<span class="tc-chev" aria-hidden="true">&#9662;</span>' +
             '<span class="who">' + esc(p.name) + "</span>" +
+            (p.inactive ? '<span class="kind">Inactive</span>' : "") +
             (allOk ? '<span class="tc-ok" title="All flags reviewed" aria-label="All flags reviewed">&#10003;</span>' : "") +
             (p.exempt ? '<span class="kind">No review needed</span>' : "") +
             (p.review ? '<span class="tc-left">' + p.review + " to review</span>" : "") +
@@ -197,7 +215,7 @@
       }
       h += "</section>";
     });
-    if (!list.length) h = '<p class="empty">' + (only ? "No flagged days this week." : "No timecards for this week yet.") + "</p>";
+    if (!list.length) h = '<p class="empty">' + (only ? "No flagged days this week." : people.length ? "Only inactive people have timecards this week." : "No timecards for this week yet.") + "</p>";
     $("cards").innerHTML = h;
   }
 
@@ -229,6 +247,11 @@
       }
       openEdit(r);
     }
+  });
+  $("showInactive").addEventListener("change", function () {
+    showInactive = this.checked;
+    try { localStorage.setItem(INACTIVE_KEY, showInactive ? "1" : "0"); } catch (e) {}
+    draw();
   });
   $("collapseAll").addEventListener("click", function () { people.forEach(function (p) { collapsed[p.id] = true; }); saveCollapsed(); draw(); });
   $("expandAll").addEventListener("click", function () { collapsed = {}; saveCollapsed(); draw(); });

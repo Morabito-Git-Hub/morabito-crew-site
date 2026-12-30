@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css?v=6">
-  <link rel="stylesheet" href="/my-time/my-time.css?v=1">
+  <link rel="stylesheet" href="/my-time/my-time.css?v=2">
 </head>
 <body class="fb mt">
   <header class="top">
@@ -27,6 +27,7 @@
     <div class="mt-pick" id="pickWrap" hidden>
       <label for="person">Show timesheet for</label>
       <select id="person"></select>
+      <label class="mt-inactive" id="inactiveWrap" hidden><input type="checkbox" id="showInactive"> Show inactive</label>
     </div>
 
     <p class="msg" id="state" role="status" aria-live="polite">Loading...</p>
@@ -46,6 +47,6 @@
 
   <script src="/vendor/supabase-2.119.2.js"></script>
   <script src="/config.js"></script>
-  <script src="/my-time/my-time.js?v=1"></script>
+  <script src="/my-time/my-time.js?v=2"></script>
 </body>
 </html>

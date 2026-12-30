@@ -48,11 +48,13 @@
 
       <div class="tc-bar">
         <label class="tc-toggle"><input type="checkbox" id="onlyFlagged"> Show only flagged days</label>
+        <label class="tc-toggle" id="inactiveWrap" hidden><input type="checkbox" id="showInactive"> Show inactive</label>
         <div class="tc-bar-r">
           <button type="button" class="linkbtn" id="collapseAll">Collapse all</button>
           <button type="button" class="linkbtn" id="expandAll">Expand all</button>
         </div>
       </div>
+      <p class="tc-hint" id="inactiveNote" hidden></p>
       <div class="tc-legend">
         <span><i class="lg lg-flag"></i>To review</span>
         <span><i class="lg lg-rev"></i>Reviewed</span>
@@ -113,6 +115,6 @@
 
   <script src="/vendor/supabase-2.119.2.js"></script>
   <script src="/config.js"></script>
-  <script src="/timecards/timecards.js?v=6"></script>
+  <script src="/timecards/timecards.js?v=7"></script>
 </body>
 </html>
