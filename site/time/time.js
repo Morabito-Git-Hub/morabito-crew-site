@@ -83,7 +83,7 @@
       grid.appendChild(tile({ href: status.is_admin ? "/timecards/" : "/timecards/?week=" + status.week_start, icon: "timecard",
         title: status.is_admin ? "Timecards" : "Team Timesheets",
         sub: status.is_admin ? "Review, approve, ADP file" : "Review and approve your team",
-        badge: need ? (late ? "Late" : "Due Tue") : "", late: late }));
+        badge: need ? (late ? "Late" : "Due Wed") : "", late: late }));
     }
   }
 

@@ -161,7 +161,7 @@
     var a = document.getElementById("timeTile");
     if (!a || a.querySelector(".badge-due")) return;
     var t = s.my_team, now = Date.now(), late = now >= new Date(s.deadline).getTime(), label = "";
-    if (t && t.total > 0 && t.approved < t.total && !s.processed) label = late ? "Late" : "Due Tue";
+    if (t && t.total > 0 && t.approved < t.total && !s.processed) label = late ? "Late" : "Due Wed";
     else if (s.is_admin && !s.processed && (s.teams || []).length &&
              (now >= new Date(s.ready_after).getTime() || s.teams.every(function (x) { return x.approved >= x.total; }))) label = "Ready";
     if (!label) return;

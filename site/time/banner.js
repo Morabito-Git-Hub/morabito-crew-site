@@ -1,4 +1,4 @@
-// Morabito Crew: timesheet approval banners (home page and Time & PTO page).
+// Morabito Crew: timesheet approval banners (due Wednesday 11:59 PM; payroll ready Thursday 7 AM) (home page and Time & PTO page).
 // Data: timesheet_status(). Managers see a banner until their whole team's week is approved;
 // the payroll office sees one when approved timesheets are ready to process (all teams in, or
 // from Wednesday 7 AM), until the week is approved in Timecards.
@@ -29,19 +29,19 @@
       var t = s.my_team;
       if (t && t.total > 0 && t.approved < t.total && !s.processed) {
         var title = late ? "Your team's timesheets are late"
-          : s.ny_dow === 1 ? "Approve your team's timesheets by tomorrow, Tuesday 11:59 PM"
-          : "Approve your team's timesheets by tonight, 11:59 PM";
+          : s.ny_dow === 3 ? "Approve your team's timesheets by tonight, 11:59 PM"
+          : "Approve your team's timesheets by Wednesday 11:59 PM";
         var sub = range + ": " + (t.approved ? t.approved + " of " + t.total + " approved" : t.total + (t.total === 1 ? " person" : " people") + " to approve") +
-          (late ? ". They were due Tuesday 11:59 PM." : ". Tap to review.");
+          (late ? ". They were due Wednesday 11:59 PM." : ". Tap to review.");
         html += item(href, title, sub, late ? "late" : "due");
       }
-      // Backup approver (team_backups): from Tuesday noon, for a team that still isn't approved.
+      // Backup approver (team_backups): from Wednesday noon, for a team that still isn't approved.
       if (!s.processed && now >= new Date(s.backup_after || s.deadline).getTime()) {
         (s.backup_teams || []).forEach(function (bt) {
           if (bt.total > 0 && bt.approved < bt.total) {
             var who = String(bt.manager_name || "").split(" ")[0];
             html += item(href, who + "'s team still needs approval. You're the backup.",
-              range + ": " + bt.approved + " of " + bt.total + " approved. " + (late ? "It was due Tuesday 11:59 PM." : "Due tonight, 11:59 PM."), late ? "late" : "due");
+              range + ": " + bt.approved + " of " + bt.total + " approved. " + (late ? "It was due Wednesday 11:59 PM." : "Due tonight, 11:59 PM."), late ? "late" : "due");
           }
         });
       }

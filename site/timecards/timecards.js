@@ -2,7 +2,7 @@
 // clears flags, approves the week and downloads the ADP RUN import file. Crew managers (anyone who
 // is someone's approver in pto_accounts) get the same screen for their own team only ("team mode"):
 // they edit and review their people, then approve their team's week (approve_team_week) by
-// Tuesday 11:59 PM; once they approve, their edits lock until they undo it. The database scopes
+// Wednesday 11:59 PM (as early as Saturday if no one works the weekend); once they approve, their edits lock until they undo it. The database scopes
 // every call to the caller's team.
 // Data comes from timecard_week, save_timecard_edit, get_adp_csv, approve_pay_week and
 // reopen_pay_week (they check the office role too), plus timecard_day_sources for the
@@ -60,6 +60,8 @@
   function flagged(r) { return !exempt(r.member_id) && (r.flags || []).length > 0; }
   function toReview(r) { return flagged(r) && !r.reviewed; }
   function isOpen() { return data && data.status !== "approved"; }
+  // Managers may approve from Saturday (approve_open), or once the week has ended.
+  function canApprove() { return !!(data && (data.approve_open || data.week_ended)); }
   function first(n) { return String(n || "").split(" ")[0]; }
   function when(ts) {
     return new Date(ts).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -263,17 +265,17 @@
     return teamGroups().map(function (g) {
       var total = g.members.length, done = g.ok >= total, wasLate = done && g.last && g.last >= data.deadline, n = groupReview(g);
       var txt = done ? "Approved " + when(g.last) + (wasLate ? " (late)" : "")
-        : !data.week_ended ? "Week not over yet"
+        : !canApprove() ? "Week not over yet"
         : (late ? "LATE, " : "Waiting, ") + g.ok + " of " + total + " approved";
       var btn = "";
-      if (!processed && data.week_ended) {
+      if (!processed && canApprove()) {
         if (!done) btn = '<button type="button" class="chip tc-approve" data-tapprove="' + esc(g.id) + '"' + (n ? ' disabled title="Mark flagged days reviewed first"' : "") + ">Approve</button>";
         if (g.ok) btn += '<button type="button" class="linkbtn" data-tundo="' + esc(g.id) + '">Undo</button>';
       }
       var label = groupLabel(g);
-      return '<div class="tc-team ' + (done ? "ok" : late && data.week_ended ? "late" : "wait") + '">' +
+      return '<div class="tc-team ' + (done ? "ok" : late ? "late" : "wait") + '">' +
         '<span><b>' + esc(label.charAt(0).toUpperCase() + label.slice(1)) + "</b>" + (mode === "team" && g.backup ? " (you're the backup)" : "") + " " + esc(txt) +
-        (n && !done && data.week_ended ? ", " + n + " flagged " + (n === 1 ? "day" : "days") + " to review first" : "") + "</span>" + btn + "</div>";
+        (n && !done && canApprove() ? ", " + n + " flagged " + (n === 1 ? "day" : "days") + " to review first" : "") + "</span>" + btn + "</div>";
     }).join("");
   }
 
@@ -289,14 +291,15 @@
     var main = own || groups[0], late = data.deadline && Date.now() >= new Date(data.deadline).getTime();
     var done = main && main.ok >= main.members.length;
     $("wkStatus").textContent = processed ? "Processed by the office" : !main ? "No team timecards" : done ? (own ? "Team approved" : "Approved") : !data.week_ended ? "Week in progress" : late ? "Late" : "Waiting for you";
-    $("wkStatus").className = "kind " + (processed || done ? "k-approved" : late && data.week_ended ? "k-denied" : "k-pending");
+    $("wkStatus").className = "kind " + (processed || done ? "k-approved" : late ? "k-denied" : "k-pending");
     var h = teamRows(processed);
     $("teamStrip").innerHTML = h; $("teamStrip").hidden = !h;
     var hint = "";
     if (processed) hint = "The office processed this week, so it can't change here.";
     else if (!groups.length) hint = "No one on your team has a timecard this week.";
-    else if (!data.week_ended) hint = "You can approve once the week ends on Sunday.";
-    else if (main && !done) hint = late ? "This was due Tuesday 11:59 PM. Approve it as soon as you can." : "Due by Tuesday 11:59 PM. Mark flagged days reviewed, then approve.";
+    else if (!canApprove()) hint = "You can approve starting Saturday morning if your team isn't working the weekend, or after the week ends on Sunday.";
+    else if (main && !done && !data.week_ended) hint = "You can approve now if no one on the team is working this weekend. If someone might come in, like to plow, wait until Monday. Due by Wednesday 11:59 PM.";
+    else if (main && !done) hint = late ? "This was due Wednesday 11:59 PM. Approve it as soon as you can." : "Due by Wednesday 11:59 PM. Mark flagged days reviewed, then approve.";
     else hint = "Approved weeks lock your edits. Undo if you need to change something.";
     $("approveHint").textContent = hint; $("approveHint").hidden = !hint;
   }
