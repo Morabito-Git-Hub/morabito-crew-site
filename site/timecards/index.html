@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css?v=6">
   <link rel="stylesheet" href="/time-off/time-off.css?v=2">
-  <link rel="stylesheet" href="/timecards/timecards.css?v=6">
+  <link rel="stylesheet" href="/timecards/timecards.css?v=7">
 </head>
 <body class="fb to tc">
   <header class="top">
@@ -42,8 +42,6 @@
           <button type="button" class="chip" id="dlBtn">Download ADP file</button>
           <button type="button" class="chip tc-approve" id="approveBtn">Approve week</button>
           <button type="button" class="chip" id="reopenBtn" hidden>Reopen week</button>
-          <button type="button" class="chip tc-approve" id="teamApproveBtn" hidden>Approve my team</button>
-          <button type="button" class="chip" id="teamUndoBtn" hidden>Undo my approval</button>
         </div>
         <p class="tc-hint" id="approveHint" hidden></p>
         <div class="tc-teams" id="teamStrip" hidden></div>
@@ -119,6 +117,6 @@
 
   <script src="/vendor/supabase-2.119.2.js"></script>
   <script src="/config.js"></script>
-  <script src="/timecards/timecards.js?v=9"></script>
+  <script src="/timecards/timecards.js?v=10"></script>
 </body>
 </html>

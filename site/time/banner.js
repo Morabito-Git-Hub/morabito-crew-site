@@ -35,6 +35,16 @@
           (late ? ". They were due Tuesday 11:59 PM." : ". Tap to review.");
         html += item(href, title, sub, late ? "late" : "due");
       }
+      // Backup approver (team_backups): from Tuesday noon, for a team that still isn't approved.
+      if (!s.processed && now >= new Date(s.backup_after || s.deadline).getTime()) {
+        (s.backup_teams || []).forEach(function (bt) {
+          if (bt.total > 0 && bt.approved < bt.total) {
+            var who = String(bt.manager_name || "").split(" ")[0];
+            html += item(href, who + "'s team still needs approval. You're the backup.",
+              range + ": " + bt.approved + " of " + bt.total + " approved. " + (late ? "It was due Tuesday 11:59 PM." : "Due tonight, 11:59 PM."), late ? "late" : "due");
+          }
+        });
+      }
       var teams = s.teams || [];
       if (s.is_admin && !s.processed && teams.length) {
         var ready = teams.filter(function (x) { return x.approved >= x.total; }).length;

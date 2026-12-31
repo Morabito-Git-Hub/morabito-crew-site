@@ -67,8 +67,22 @@
   function isApproved(id) { return !!(appr[id] && appr[id].approved_at); }
   // A manager can't change a person's week after approving it (the office still can).
   function teamLocked(id) { return mode === "team" && isApproved(id); }
-  function teamIds() { return Object.keys(appr); }
-  function teamApproved() { var ids = teamIds(); return ids.length > 0 && ids.every(isApproved); }
+  // Teams in the approvals list: the office sees every team; a manager sees their own team and any
+  // team they back up (team_backups), never their own timecard.
+  function teamGroups() {
+    var map = {}, order = [];
+    (data.approvals || []).forEach(function (a) {
+      if (!map[a.manager_id]) { map[a.manager_id] = { id: a.manager_id, name: a.manager_name, backup: !!a.as_backup, members: [], ok: 0, last: null }; order.push(a.manager_id); }
+      var g = map[a.manager_id]; g.members.push(a.member_id);
+      if (a.approved_at) { g.ok++; if (!g.last || a.approved_at > g.last) g.last = a.approved_at; }
+    });
+    return order.map(function (k) { return map[k]; }).sort(function (a, b) {
+      if (a.backup !== b.backup) return a.backup ? 1 : -1;
+      return a.name < b.name ? -1 : 1;
+    });
+  }
+  function groupReview(g) { return people.filter(function (p) { return g.members.indexOf(p.id) >= 0; }).reduce(function (s, p) { return s + p.review; }, 0); }
+  function groupLabel(g) { return mode === "team" && !g.backup ? "your team" : first(g.name) + "'s team"; }
   function totalToReview() { return people.reduce(function (s, p) { return s + p.review; }, 0); }
   function state(t, html) { var el = $("state"); if (html) el.innerHTML = t; else el.textContent = t || ""; el.hidden = !t; }
   function cleanErr(e) {
@@ -242,43 +256,48 @@
     $("cards").innerHTML = h;
   }
 
-  // Office: one line per team showing whether its manager approved the week.
-  function drawTeamStrip() {
-    var groups = {}, order = [];
-    (data.approvals || []).forEach(function (a) {
-      if (!groups[a.manager_id]) { groups[a.manager_id] = { name: a.manager_name, total: 0, ok: 0, last: null }; order.push(a.manager_id); }
-      var g = groups[a.manager_id]; g.total++;
-      if (a.approved_at) { g.ok++; if (!g.last || a.approved_at > g.last) g.last = a.approved_at; }
-    });
+  // One row per team: whether it's approved, and Approve / Undo for whoever may act on it.
+  // Office mode: every team (the office can approve any team). Team mode: own team, then teams backed up.
+  function teamRows(processed) {
     var late = data.deadline && Date.now() >= new Date(data.deadline).getTime();
-    order.sort(function (a, b) { return groups[a].name < groups[b].name ? -1 : 1; });
-    var h = order.map(function (id) {
-      var g = groups[id], done = g.ok >= g.total, wasLate = done && g.last && g.last >= data.deadline;
+    return teamGroups().map(function (g) {
+      var total = g.members.length, done = g.ok >= total, wasLate = done && g.last && g.last >= data.deadline, n = groupReview(g);
       var txt = done ? "Approved " + when(g.last) + (wasLate ? " (late)" : "")
         : !data.week_ended ? "Week not over yet"
-        : (late ? "LATE, " : "Waiting, ") + g.ok + " of " + g.total + " approved";
-      return '<span class="tc-team ' + (done ? "ok" : late && data.week_ended ? "late" : "wait") + '"><b>' + esc(first(g.name)) + "'s team</b> " + esc(txt) + "</span>";
+        : (late ? "LATE, " : "Waiting, ") + g.ok + " of " + total + " approved";
+      var btn = "";
+      if (!processed && data.week_ended) {
+        if (!done) btn = '<button type="button" class="chip tc-approve" data-tapprove="' + esc(g.id) + '"' + (n ? ' disabled title="Mark flagged days reviewed first"' : "") + ">Approve</button>";
+        if (g.ok) btn += '<button type="button" class="linkbtn" data-tundo="' + esc(g.id) + '">Undo</button>';
+      }
+      var label = groupLabel(g);
+      return '<div class="tc-team ' + (done ? "ok" : late && data.week_ended ? "late" : "wait") + '">' +
+        '<span><b>' + esc(label.charAt(0).toUpperCase() + label.slice(1)) + "</b>" + (mode === "team" && g.backup ? " (you're the backup)" : "") + " " + esc(txt) +
+        (n && !done && data.week_ended ? ", " + n + " flagged " + (n === 1 ? "day" : "days") + " to review first" : "") + "</span>" + btn + "</div>";
     }).join("");
+  }
+
+  function drawTeamStrip() {
+    var h = teamRows(data.status === "approved");
     $("teamStrip").innerHTML = h ? '<span class="tc-team-l">Manager approvals</span>' + h : "";
     $("teamStrip").hidden = !h;
   }
 
-  // Team mode: the manager's own approve / undo buttons and status.
+  // Team mode: status chip and the team rows.
   function drawTeamHead(n, processed) {
-    var done = teamApproved(), late = data.deadline && Date.now() >= new Date(data.deadline).getTime();
-    var count = teamIds().filter(isApproved).length, total = teamIds().length;
-    $("wkStatus").textContent = processed ? "Processed by the office" : done ? "Team approved" : !data.week_ended ? "Week in progress" : late ? "Late" : "Waiting for you";
+    var groups = teamGroups(), own = groups.filter(function (g) { return !g.backup; })[0];
+    var main = own || groups[0], late = data.deadline && Date.now() >= new Date(data.deadline).getTime();
+    var done = main && main.ok >= main.members.length;
+    $("wkStatus").textContent = processed ? "Processed by the office" : !main ? "No team timecards" : done ? (own ? "Team approved" : "Approved") : !data.week_ended ? "Week in progress" : late ? "Late" : "Waiting for you";
     $("wkStatus").className = "kind " + (processed || done ? "k-approved" : late && data.week_ended ? "k-denied" : "k-pending");
-    $("teamApproveBtn").hidden = processed || done || !total;
-    $("teamUndoBtn").hidden = processed || !count;
-    $("teamApproveBtn").disabled = n > 0 || !data.week_ended;
+    var h = teamRows(processed);
+    $("teamStrip").innerHTML = h; $("teamStrip").hidden = !h;
     var hint = "";
     if (processed) hint = "The office processed this week, so it can't change here.";
-    else if (done) hint = "You approved your team's week. Undo it if you need to change something.";
-    else if (!total) hint = "No one on your team has a timecard this week.";
+    else if (!groups.length) hint = "No one on your team has a timecard this week.";
     else if (!data.week_ended) hint = "You can approve once the week ends on Sunday.";
-    else if (n) hint = "Mark all " + n + " flagged " + (n === 1 ? "day" : "days") + " reviewed to approve your team.";
-    else hint = late ? "This was due Tuesday 11:59 PM. Approve it as soon as you can." : "Due by Tuesday 11:59 PM.";
+    else if (main && !done) hint = late ? "This was due Tuesday 11:59 PM. Approve it as soon as you can." : "Due by Tuesday 11:59 PM. Mark flagged days reviewed, then approve.";
+    else hint = "Approved weeks lock your edits. Undo if you need to change something.";
     $("approveHint").textContent = hint; $("approveHint").hidden = !hint;
   }
 
@@ -772,28 +791,27 @@
     });
   });
 
-  $("teamApproveBtn").addEventListener("click", function () {
-    var n = totalToReview();
-    if (n) { act("Mark all " + n + " flagged " + (n === 1 ? "day" : "days") + " reviewed before approving.", true); return; }
-    var names = people.filter(function (p) { return appr[p.id]; }).map(function (p) { return p.name; }).join(", ");
-    if (!window.confirm("Approve your team's timesheets for " + rangeText(week) + "?\n\n" + names + "\n\nThe office uses these for payroll. You can undo it until the office processes the week.")) return;
-    var b = this; b.disabled = true; act("Approving...");
-    sb.rpc("approve_team_week", { p_week: week }).then(function (res) {
+  // Approve / Undo one team (approve_team / undo_team: manager, backup or the office).
+  function teamAct(e) {
+    var b = e.target.closest("[data-tapprove],[data-tundo]"); if (!b) return;
+    var approve = b.hasAttribute("data-tapprove"), id = b.getAttribute(approve ? "data-tapprove" : "data-tundo");
+    var g = teamGroups().filter(function (x) { return x.id === id; })[0]; if (!g) return;
+    var label = groupLabel(g);
+    if (approve) {
+      var n = groupReview(g);
+      if (n) { act("Mark all " + n + " flagged " + (n === 1 ? "day" : "days") + " reviewed before approving " + label + ".", true); return; }
+      var names = people.filter(function (p) { return g.members.indexOf(p.id) >= 0; }).map(function (p) { return p.name; }).join(", ");
+      if (!window.confirm("Approve " + label + "'s timesheets for " + rangeText(week) + "?\n\n" + names +
+        "\n\nThe office uses these for payroll. You can undo it until the office processes the week.")) return;
+    } else if (!window.confirm("Undo the approval of " + label + " for " + rangeText(week) + " so changes can be made? Approve again when it's done.")) return;
+    b.disabled = true; act(approve ? "Approving..." : "Undoing...");
+    sb.rpc(approve ? "approve_team" : "undo_team", { p_week: week, p_manager: id }).then(function (res) {
       b.disabled = false;
       if (res.error) { act(cleanErr(res.error), true); return; }
-      load().then(function () { act("Approved. Thanks! The office has your team's timesheets."); });
+      load().then(function () { act(approve ? "Approved " + label + ". Thanks!" : "Approval undone. Changes can be made again."); });
     });
-  });
-
-  $("teamUndoBtn").addEventListener("click", function () {
-    if (!window.confirm("Undo your approval for " + rangeText(week) + " so you can make changes? Approve again when you're done.")) return;
-    var b = this; b.disabled = true; act("Undoing...");
-    sb.rpc("undo_team_week", { p_week: week }).then(function (res) {
-      b.disabled = false;
-      if (res.error) { act(cleanErr(res.error), true); return; }
-      load().then(function () { act("Approval undone. You can make changes again."); });
-    });
-  });
+  }
+  $("teamStrip").addEventListener("click", teamAct);
 
   $("reopenBtn").addEventListener("click", function () {
     if (!window.confirm("Reopen " + rangeText(week) + " so you can make changes? You'll need to approve it again afterwards.")) return;
